@@ -14,7 +14,7 @@ import Paginacao from '../../../shared/ui/Paginacao.jsx';
 import StatusBadge from '../../../shared/ui/StatusBadge.jsx';
 import { useBuscaClientes } from '../hooks/useBuscaClientes.js';
 import { useAlterarSituacaoCliente, useExcluirCliente } from '../hooks/useMutacoesCliente.js';
-import { SITUACOES } from '../schemas.js';
+import { SITUACOES } from '../../../shared/lib/situacoes.js';
 
 // Filtros da URL e seus padrões (RNF-FE-27): ?q=&situacao=&page=. Fora do componente para ser estável.
 const PADROES = Object.freeze({ q: '', situacao: 'ATIVO' });

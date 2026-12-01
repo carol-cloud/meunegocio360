@@ -5,14 +5,15 @@ import {
   ehTelefoneValido,
   somenteDigitos,
   TIPOS_PESSOA,
-} from '../../shared/lib/documentos.js';
+} from './documentos.js';
 
-// Campo opcional vazio vai como null: no PUT, isso limpa o valor (RF-BE-003).
+// Campo opcional vazio vai como null: no PUT, isso limpa o valor (RF-BE-003, RF-BE-004).
 const opcional = (valor) => (valor === '' ? null : valor);
 
-// Espelha o schema do backend (RF-BE-003, RN-02 a RN-04) sem substituí-lo (RNF-020).
-// Documento e telefone saem somente com dígitos (RNF-FE-28).
-export const clienteSchema = z
+// Schema do cadastro de pessoa (cliente ou fornecedor): RF-FE-003 "Formulário", reutilizado pelo
+// RF-FE-004. Espelha o backend (RF-BE-003 RN-02 a RN-04; RF-BE-004 RN-01) sem substituí-lo
+// (RNF-020). Documento e telefone saem somente com dígitos (RNF-FE-28).
+export const pessoaSchema = z
   .object({
     tipoPessoa: z.enum(Object.values(TIPOS_PESSOA), 'Selecione o tipo de pessoa.'),
     nome: z
@@ -50,17 +51,10 @@ export const clienteSchema = z
     if (mensagem) ctx.addIssue({ code: 'custom', path: ['documento'], message: mensagem });
   });
 
-export const CAMPOS_CLIENTE = Object.freeze([
+export const CAMPOS_PESSOA = Object.freeze([
   'tipoPessoa',
   'nome',
   'documento',
   'email',
   'telefone',
-]);
-
-// Opções do filtro de situação da lista (RF-FE-003; padrão Ativos).
-export const SITUACOES = Object.freeze([
-  { valor: 'ATIVO', rotulo: 'Ativos' },
-  { valor: 'INATIVO', rotulo: 'Inativos' },
-  { valor: 'TODOS', rotulo: 'Todos' },
 ]);
