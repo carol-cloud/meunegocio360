@@ -1,13 +1,27 @@
 import { PERFIS, TODOS_OS_PERFIS } from '../shared/lib/perfis.js';
 
-// Itens do menu por perfil (RF-FE-002, "Perfis e acesso"; RNF-FE-16). Cada RF seguinte
-// (RF-FE-003 a 005) acrescenta o seu item aqui.
+// Configuração central do menu (RF-FE-006, "Menu por perfil"; RNF-FE-16), na ordem de exibição.
+// Cada RF de módulo acrescenta o seu item aqui quando for entregue (Fornecedores e Catálogo
+// entram com RF-FE-004 e RF-FE-005).
 export const ITENS_MENU = Object.freeze([
   { rotulo: 'Início', para: '/', perfis: TODOS_OS_PERFIS, exato: true },
-  { rotulo: 'Empresa', para: '/empresa', perfis: TODOS_OS_PERFIS },
   { rotulo: 'Clientes', para: '/clientes', perfis: [PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL] },
+  { rotulo: 'Empresa', para: '/empresa', perfis: TODOS_OS_PERFIS },
 ]);
 
-export function itensDoPerfil(perfil) {
-  return ITENS_MENU.filter((item) => item.perfis.includes(perfil));
+// Único item sem empresa ativa, e só para o ADMIN (RF-FE-006; RF-FE-002, guardas).
+export const ITEM_CADASTRAR_EMPRESA = Object.freeze({
+  rotulo: 'Cadastrar empresa',
+  para: '/empresa/cadastro',
+  perfis: [PERFIS.ADMIN],
+});
+
+// Itens visíveis para o perfil conforme o estado da empresa. Enquanto a empresa carrega ou
+// falha, nada é exibido: sem "flash" de itens e sem links que levem a redirecionamento.
+export function itensDoMenu(perfil, statusEmpresa) {
+  if (statusEmpresa === 'ativa') return ITENS_MENU.filter((item) => item.perfis.includes(perfil));
+  if (statusEmpresa === 'ausente') {
+    return ITEM_CADASTRAR_EMPRESA.perfis.includes(perfil) ? [ITEM_CADASTRAR_EMPRESA] : [];
+  }
+  return [];
 }

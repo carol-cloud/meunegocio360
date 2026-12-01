@@ -7,3 +7,10 @@ export const PERFIS = Object.freeze({
 });
 
 export const TODOS_OS_PERFIS = Object.freeze(Object.values(PERFIS));
+
+// Rótulos dos perfis exibidos ao usuário (RF-FE-006, "Menu por perfil").
+export const ROTULOS_PERFIS = Object.freeze({
+  [PERFIS.ADMIN]: 'Administrador',
+  [PERFIS.OPERADOR_COMERCIAL]: 'Operador comercial',
+  [PERFIS.OPERADOR_FINANCEIRO]: 'Operador financeiro',
+});
