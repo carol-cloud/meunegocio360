@@ -93,10 +93,34 @@ $theme-colors: map-merge(
   }
 }
 
-// Item ativo indicado também por sublinhado e peso, não só pela cor (RNF-FE, seção 2.2).
+// Item ativo indicado por negrito e barra inferior de 3 px em Preto, não só pela cor
+// (RF-FE-006, "Menu por perfil"; RNF-060). box-shadow inset evita deslocar o layout.
 .navbar .nav-link.active {
-  text-decoration: underline;
-  font-weight: $font-weight-semibold;
+  font-weight: $font-weight-bold;
+  text-decoration: none;
+  box-shadow: inset 0 -3px 0 $mn-preto;
+}
+
+// Nome da empresa truncado na barra larga; o nome completo fica no menu da conta (RF-FE-006).
+.mn-navbar-empresa {
+  max-width: 16rem;
+}
+
+// Skip link: visível só ao receber foco, Preto sobre Creme com o anel de foco do tema (RNF-FE-23).
+.mn-skip-link:focus {
+  position: absolute;
+  top: $spacer * 0.5;
+  left: $spacer * 0.5;
+  z-index: $zindex-fixed;
+  padding: $spacer * 0.5 $spacer;
+  background-color: $body-bg;
+  color: $body-color;
+  outline: $focus-ring-width solid $focus-ring-color;
+}
+
+// O main recebe foco programático (skip link e troca de rota), mas não é interativo.
+.mn-conteudo:focus {
+  outline: 0;
 }
 
 // Alvos interativos de pelo menos 44×44 px (RNF-FE-23).
@@ -113,10 +137,4 @@ $theme-colors: map-merge(
   min-height: 44px;
   display: flex;
   align-items: center;
-}
-
-@include media-breakpoint-up(lg) {
-  .border-lg-0 {
-    border: 0 !important;
-  }
 }
