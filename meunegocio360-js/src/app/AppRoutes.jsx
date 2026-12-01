@@ -12,6 +12,11 @@ import {
   ClienteSelectDemoPage,
   ClientesPage,
 } from '../features/clientes/index.js';
+import {
+  FornecedorFormPage,
+  FornecedorSelectDemoPage,
+  FornecedoresPage,
+} from '../features/fornecedores/index.js';
 import { CadastroEmpresaPage, EmpresaPage, RequireEmpresa } from '../features/empresa/index.js';
 import { PERFIS } from '../shared/lib/perfis.js';
 import PageLoader from '../shared/ui/PageLoader.jsx';
@@ -20,6 +25,8 @@ const NotFoundPage = lazy(() => import('../shared/ui/NotFoundPage.jsx'));
 
 // Perfis com acesso aos clientes (RF-FE-003; matriz do RF-BE-003).
 const PERFIS_CLIENTES = [PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL];
+// Perfis com acesso aos fornecedores (RF-FE-004; matriz invertida do RF-BE-004).
+const PERFIS_FORNECEDORES = [PERFIS.ADMIN, PERFIS.OPERADOR_FINANCEIRO];
 
 // Rotas protegidas dentro do AppLayout (RF-FE-002), carregado sob demanda (RNF-FE-05). RequireAuth garante a sessão,
 // RequireRole o perfil e RequireEmpresa a empresa ativa (apenas UX; o backend autoriza).
@@ -55,6 +62,15 @@ export default function AppRoutes() {
               {/* Rota de apoio do seletor: só existe em desenvolvimento (RF-FE-003). */}
               {import.meta.env.DEV && (
                 <Route path="/dev/cliente-select" element={<ClienteSelectDemoPage />} />
+              )}
+            </Route>
+            <Route element={<RequireRole perfis={PERFIS_FORNECEDORES} />}>
+              <Route path="/fornecedores" element={<FornecedoresPage />} />
+              <Route path="/fornecedores/novo" element={<FornecedorFormPage />} />
+              <Route path="/fornecedores/:id" element={<FornecedorFormPage />} />
+              {/* Rota de apoio do seletor: só existe em desenvolvimento (RF-FE-004). */}
+              {import.meta.env.DEV && (
+                <Route path="/dev/fornecedor-select" element={<FornecedorSelectDemoPage />} />
               )}
             </Route>
           </Route>
