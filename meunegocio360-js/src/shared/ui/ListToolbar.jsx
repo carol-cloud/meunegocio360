@@ -4,7 +4,9 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue.js';
 
 // Barra de busca e filtro das listagens (RNF-FE-27). O campo de busca é local enquanto o
 // usuário digita e só é repassado (onBuscar) depois do debounce de 400 ms.
-// `situacoes` é uma lista de { valor, rotulo }.
+// `situacoes` é uma lista de { valor, rotulo }. `filtros` acrescenta outros selects no mesmo
+// padrão (ex.: Tipo e Categoria do catálogo, RF-FE-005): lista de
+// { id, rotulo, valor, opcoes: [{ valor, rotulo }], onMudar }.
 export default function ListToolbar({
   id,
   busca,
@@ -14,6 +16,7 @@ export default function ListToolbar({
   situacao,
   situacoes,
   onSituacao,
+  filtros,
   children,
 }) {
   const [texto, setTexto] = useState(busca);
@@ -48,6 +51,25 @@ export default function ListToolbar({
           onChange={(evento) => setTexto(evento.target.value)}
         />
       </Form.Group>
+      {filtros?.map((filtro) => (
+        <Form.Group
+          key={filtro.id}
+          className="col-12 col-sm-6 col-md-3"
+          controlId={`${id}-${filtro.id}`}
+        >
+          <Form.Label>{filtro.rotulo}</Form.Label>
+          <Form.Select
+            value={filtro.valor}
+            onChange={(evento) => filtro.onMudar(evento.target.value)}
+          >
+            {filtro.opcoes.map(({ valor, rotulo }) => (
+              <option key={valor} value={valor}>
+                {rotulo}
+              </option>
+            ))}
+          </Form.Select>
+        </Form.Group>
+      ))}
       {situacoes && (
         <Form.Group className="col-12 col-sm-6 col-md-3" controlId={`${id}-situacao`}>
           <Form.Label>Situação</Form.Label>
