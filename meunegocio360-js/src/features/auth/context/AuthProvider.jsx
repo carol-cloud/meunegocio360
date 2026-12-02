@@ -22,6 +22,9 @@ async function restaurarSessao() {
 export default function AuthProvider({ children }) {
   const queryClient = useQueryClient();
   const [sessaoExpirada, setSessaoExpirada] = useState(false);
+  // Sair explícito: o próximo login vai para "/", sem guardar a rota de origem (RF-FE-001,
+  // "Novo login após Sair"). Volta a false ao iniciar uma nova sessão.
+  const [saiu, setSaiu] = useState(false);
 
   const restauracao = useQuery({
     queryKey: SESSAO_QUERY_KEY,
@@ -37,6 +40,7 @@ export default function AuthProvider({ children }) {
   const iniciarSessao = useCallback(
     (novaSessao) => {
       setSessaoExpirada(false);
+      setSaiu(false);
       queryClient.setQueryData(SESSAO_QUERY_KEY, novaSessao);
     },
     [queryClient],
@@ -47,6 +51,13 @@ export default function AuthProvider({ children }) {
     queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSAO_QUERY_KEY[0] });
     queryClient.getMutationCache().clear();
   }, [queryClient]);
+
+  // Marca o Sair antes de descartar a sessão, para que RequireAuth já o enxergue ao redirecionar.
+  const sair = useCallback(() => {
+    setSaiu(true);
+    setSessaoExpirada(false);
+    encerrarSessao();
+  }, [encerrarSessao]);
 
   const expirarSessao = useCallback(() => {
     encerrarSessao();
@@ -93,11 +104,22 @@ export default function AuthProvider({ children }) {
       status,
       usuario: sessao?.usuario ?? null,
       sessaoExpirada,
+      saiu,
       iniciarSessao,
       encerrarSessao,
+      sair,
       tentarRestaurarNovamente: restauracao.refetch,
     }),
-    [status, sessao, sessaoExpirada, iniciarSessao, encerrarSessao, restauracao.refetch],
+    [
+      status,
+      sessao,
+      sessaoExpirada,
+      saiu,
+      iniciarSessao,
+      encerrarSessao,
+      sair,
+      restauracao.refetch,
+    ],
   );
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;

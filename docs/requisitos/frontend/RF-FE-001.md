@@ -56,7 +56,7 @@ Validação no envio e, depois do primeiro envio, a cada alteração. Botão **E
 
 | Situação (resposta da API) | Comportamento na interface |
 | --- | --- |
-| Login `200` | Guarda `accessToken` e `usuario` **em memória** (contexto), limpa o formulário e redireciona para a rota de origem (`from`) ou `/`. |
+| Login `200` | Guarda `accessToken` e `usuario` **em memória** (contexto), limpa o formulário e redireciona para a rota de origem (`from`) ou `/`. Depois de um **Sair** explícito a rota de origem não é guardada: o próximo login vai sempre para `/`. |
 | Login `400 VALIDATION_ERROR` | Mostra os erros do servidor junto aos campos indicados em `errors[].field`. |
 | Login `401 INVALID_CREDENTIALS` | Alerta no topo do formulário: "E-mail ou senha inválidos." Mantém o e-mail digitado, limpa a senha e devolve o foco ao campo de senha. |
 | Login `429 ACCOUNT_TEMPORARILY_LOCKED` | Alerta: "Muitas tentativas. Tente novamente em X minutos." (calculado a partir de `Retry-After`). Botão desabilitado durante a contagem. |
@@ -64,7 +64,7 @@ Validação no envio e, depois do primeiro envio, a cada alteração. Botão **E
 | Falha de rede / `5xx` na restauração de sessão (inicialização) | NÃO é tratada como sessão inválida: exibir tela de erro com "Tentar novamente", sem apagar nada. Somente `401` leva ao estado `anônimo`. |
 | `401` em chamada autenticada e renovação bem-sucedida | Transparente para o usuário: a requisição é repetida com o novo token. |
 | `401` em chamada autenticada e renovação falha (`INVALID_REFRESH_TOKEN`) | Encerra a sessão, redireciona para `/login` com a mensagem "Sua sessão expirou. Entre novamente." e preserva a rota de origem. |
-| Clique em **Sair** | Conforme o ciclo de vida (item 5). |
+| Clique em **Sair** | Conforme o ciclo de vida (item 5), sem guardar a rota de origem. |
 
 Mensagens de erro NÃO DEVEM revelar se o e-mail existe (RN-03 do backend).
 
@@ -139,6 +139,11 @@ Cenário: Sair
   Quando clico em "Sair"
   Então a API de logout é chamada e sou levado a "/login"
   E, ao recarregar a página, continuo sem sessão
+
+Cenário: Novo login após Sair
+  Dado que estou em "/clientes" e clico em "Sair"
+  Quando outro usuário (de qualquer perfil) entra no sistema
+  Então é redirecionado para "/"
 
 Cenário: Acessibilidade
   Quando uso apenas o teclado (Tab, Shift+Tab, Enter)

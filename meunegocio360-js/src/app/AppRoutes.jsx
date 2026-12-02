@@ -8,6 +8,12 @@ import {
   RequireRole,
 } from '../features/auth/index.js';
 import {
+  CatalogoPage,
+  CategoriasPage,
+  ItemFormPage,
+  ItemSelectDemoPage,
+} from '../features/catalogo/index.js';
+import {
   ClienteFormPage,
   ClienteSelectDemoPage,
   ClientesPage,
@@ -27,6 +33,8 @@ const NotFoundPage = lazy(() => import('../shared/ui/NotFoundPage.jsx'));
 const PERFIS_CLIENTES = [PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL];
 // Perfis com acesso aos fornecedores (RF-FE-004; matriz invertida do RF-BE-004).
 const PERFIS_FORNECEDORES = [PERFIS.ADMIN, PERFIS.OPERADOR_FINANCEIRO];
+// Perfis com acesso ao catálogo (RF-FE-005; matriz do RF-BE-005).
+const PERFIS_CATALOGO = [PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL];
 
 // Rotas protegidas dentro do AppLayout (RF-FE-002), carregado sob demanda (RNF-FE-05). RequireAuth garante a sessão,
 // RequireRole o perfil e RequireEmpresa a empresa ativa (apenas UX; o backend autoriza).
@@ -71,6 +79,16 @@ export default function AppRoutes() {
               {/* Rota de apoio do seletor: só existe em desenvolvimento (RF-FE-004). */}
               {import.meta.env.DEV && (
                 <Route path="/dev/fornecedor-select" element={<FornecedorSelectDemoPage />} />
+              )}
+            </Route>
+            <Route element={<RequireRole perfis={PERFIS_CATALOGO} />}>
+              <Route path="/catalogo" element={<CatalogoPage />} />
+              <Route path="/catalogo/novo" element={<ItemFormPage />} />
+              <Route path="/catalogo/categorias" element={<CategoriasPage />} />
+              <Route path="/catalogo/:id" element={<ItemFormPage />} />
+              {/* Rota de apoio do seletor: só existe em desenvolvimento (RF-FE-005). */}
+              {import.meta.env.DEV && (
+                <Route path="/dev/item-select" element={<ItemSelectDemoPage />} />
               )}
             </Route>
           </Route>

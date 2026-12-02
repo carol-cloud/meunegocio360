@@ -7,13 +7,23 @@ import { formatarDocumento } from '../lib/documentos.js';
 
 const MINIMO_CARACTERES = 2;
 
-// Combobox genérico de busca de pessoa por nome ou documento (padrão combobox ARIA), base do
-// ClienteSelect (RF-FE-003) e do FornecedorSelect (RF-FE-004): debounce de 400 ms, a partir de
-// 2 caracteres, estados anunciados por aria-live e operação por teclado.
+// Combobox genérico de busca (padrão combobox ARIA), base do ClienteSelect (RF-FE-003), do
+// FornecedorSelect (RF-FE-004) e do ItemCatalogoSelect (RF-FE-005): debounce de 400 ms, a partir
+// de 2 caracteres, estados anunciados por aria-live e operação por teclado.
 // - consultaOpcoes(termo): opções do TanStack Query (queryKey/queryFn) da busca da feature, as
 //   mesmas usadas pela sua lista; a resposta é uma página com `content`.
 // - textos: { nenhum, um, varios } (ex.: 'Nenhum cliente encontrado', 'cliente encontrado', ...).
-// onChange recebe { id, nome, documento } ou null quando o texto selecionado é apagado/alterado.
+// - renderOpcao(opcao): conteúdo de cada sugestão (padrão: nome e documento formatado).
+// - paraValor(opcao): objeto entregue ao onChange (padrão: { id, nome, documento }).
+// onChange recebe paraValor(opcao) ou null quando o texto selecionado é apagado/alterado.
+const opcaoDePessoa = (opcao) => (
+  <>
+    <span className="fw-semibold">{opcao.nome}</span>{' '}
+    <small>{formatarDocumento(opcao.documento, opcao.tipoPessoa)}</small>
+  </>
+);
+const valorDePessoa = (opcao) => ({ id: opcao.id, nome: opcao.nome, documento: opcao.documento });
+
 export default function BuscaCombobox({
   value = null,
   onChange,
@@ -22,6 +32,9 @@ export default function BuscaCombobox({
   label,
   consultaOpcoes,
   textos,
+  renderOpcao = opcaoDePessoa,
+  paraValor = valorDePessoa,
+  placeholder = 'Buscar por nome ou documento',
 }) {
   const id = useId();
   const idLista = `${id}-lista`;
@@ -58,7 +71,7 @@ export default function BuscaCombobox({
   }
 
   const selecionar = (opcao) => {
-    onChange({ id: opcao.id, nome: opcao.nome, documento: opcao.documento });
+    onChange(paraValor(opcao));
     setTexto(opcao.nome);
     setAberto(false);
     setAtivo(-1);
@@ -111,7 +124,7 @@ export default function BuscaCombobox({
         type="text"
         role="combobox"
         autoComplete="off"
-        placeholder="Buscar por nome ou documento"
+        placeholder={placeholder}
         aria-autocomplete="list"
         aria-expanded={listaVisivel}
         aria-controls={idLista}
@@ -144,8 +157,7 @@ export default function BuscaCombobox({
             onMouseDown={(evento) => evento.preventDefault()}
             onClick={() => selecionar(opcao)}
           >
-            <span className="fw-semibold">{opcao.nome}</span>{' '}
-            <small>{formatarDocumento(opcao.documento, opcao.tipoPessoa)}</small>
+            {renderOpcao(opcao)}
           </li>
         ))}
       </ul>
