@@ -1,7 +1,6 @@
 import { binarioParaUuid, uuidParaBinario } from '../../shared/db/uuid.js';
 import { erroCnpjDuplicado, erroEmpresaJaAtiva } from '../application/erros.js';
 
-// ativa_unica é coluna interna (gerada) e nunca é lida.
 const COLUNAS = [
   'id',
   'razao_social',
@@ -55,11 +54,12 @@ function paraLinha(dados) {
 
 // RNF-BE-15: violações de unicidade viram AppError, identificadas pelo nome da restrição.
 // A mensagem do driver nunca é repassada ao cliente.
+const PG_VIOLACAO_DE_UNICIDADE = '23505'; // SQLSTATE unique_violation
+
 function traduzirErro(erro) {
-  if (erro?.code === 'ER_DUP_ENTRY') {
-    const mensagem = String(erro.sqlMessage ?? '');
-    if (mensagem.includes('uk_empresa_cnpj')) return erroCnpjDuplicado();
-    if (mensagem.includes('uk_empresa_ativa_unica')) return erroEmpresaJaAtiva();
+  if (erro?.code === PG_VIOLACAO_DE_UNICIDADE) {
+    if (erro.constraint === 'uk_empresa_cnpj') return erroCnpjDuplicado();
+    if (erro.constraint === 'uk_empresa_ativa_unica') return erroEmpresaJaAtiva();
   }
   return erro;
 }

@@ -7,15 +7,15 @@ const raizDoServico = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
 // Configuração única do Knex, usada pela aplicação e pelo knexfile.js (CLI de migrations/seeds).
 export function configuracaoKnex(config) {
   return {
-    client: 'mysql2',
+    client: 'pg',
     connection: {
       host: config.db.host,
       port: config.db.port,
       database: config.db.database,
       user: config.db.user,
       password: config.db.password,
-      // RNF-BE-22: datas sempre em UTC
-      timezone: 'Z',
+      // RNF-BE-22: datas sempre em UTC (fuso da sessão fixado na conexão; colunas timestamptz).
+      options: '-c TimeZone=UTC',
     },
     pool: { min: 0, max: 10 },
     migrations: {

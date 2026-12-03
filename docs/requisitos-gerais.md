@@ -28,7 +28,7 @@ Convenções de leitura:
 | Serviços    | Operação de serviços | Gestão de técnicos, equipamentos, solicitações, ordens de serviço (OS), execução, evidências, aceite e faturamento das OS.      |
 | Suprimentos | Estoque e compras    | Movimentações, estoque mínimo, inventário, compras, reposição, curva ABC, giro e alertas.                                       |
 
-Cada módulo é um microsserviço em Node.js (Express 5 + Knex + MySQL), consumido por um único frontend em React. Hoje existem o Núcleo (`meunegocio360-back`) e o frontend (`meunegocio360-js`).
+Cada módulo é um microsserviço em Node.js (Express 5 + Knex + PostgreSQL), consumido por um único frontend em React. Hoje existem o Núcleo (`meunegocio360-back`) e o frontend (`meunegocio360-js`).
 
 ## 2. Requisitos funcionais
 
@@ -122,7 +122,7 @@ Referência: **OWASP ASVS nível 1** e **OWASP Top 10**.
 | RNF-021 | Endpoints DEVEM ser **negados por padrão**; só são públicos os explicitamente liberados. | Verificação dos critérios de aceite. |
 | RNF-022 | Segredos (chaves JWT, senhas de banco, tokens) DEVEM vir de variáveis de ambiente ou dos painéis do provedor de implantação. NUNCA do código, de arquivos versionados ou de prompts enviados à IA. | Revisão do *diff*. |
 | RNF-023 | Senhas DEVEM ser armazenadas apenas como *hash* adaptativo com *salt* (pacote `bcrypt`, custo ≥ 12). NÃO DEVEM aparecer em logs, respostas, erros ou testes versionados com valores reais. | Revisão. |
-| RNF-024 | Mensagens de erro NÃO DEVEM vazar detalhes internos (*stack trace*, SQL, mensagens do driver MySQL, caminhos de arquivo) nem permitir enumeração de usuários. | Verificação dos critérios de aceite. |
+| RNF-024 | Mensagens de erro NÃO DEVEM vazar detalhes internos (*stack trace*, SQL, mensagens do driver do banco, caminhos de arquivo) nem permitir enumeração de usuários. | Verificação dos critérios de aceite. |
 | RNF-025 | Dados pessoais seguem a **LGPD**: coletar o mínimo necessário, não registrar dados pessoais em logs e permitir, no futuro, exclusão/anonimização. | Revisão de modelo de dados e logs. |
 | RNF-026 | Dependências DEVEM ser auditadas antes de cada PR com `npm audit`, no backend e no frontend. Vulnerabilidades críticas conhecidas bloqueiam o merge. | Revisão de PR. |
 
@@ -143,7 +143,7 @@ Os requisitos de testes automatizados são exigíveis a partir da **fase de test
 | ID | Requisito | Como verificar |
 | --- | --- | --- |
 | RNF-040 | Todo requisito DEVE ter testes automatizados que cubram seus critérios de aceite. Teste que "só passa" sem validar a regra de negócio NÃO conta. | Revisão de PR. |
-| RNF-041 | Seguir a **pirâmide de testes**: muitos unitários, alguns de integração (com MySQL real via Testcontainers no backend e API simulada no frontend), poucos de ponta a ponta. | Estrutura de testes. |
+| RNF-041 | Seguir a **pirâmide de testes**: muitos unitários, alguns de integração (com PostgreSQL real via Testcontainers no backend e API simulada no frontend), poucos de ponta a ponta. | Estrutura de testes. |
 | RNF-042 | Cobertura de linhas do **código novo** DEVERIA ser ≥ 80%. A cobertura é indicador, não objetivo: a qualidade das asserções prevalece. | Relatórios de cobertura (`@vitest/coverage-v8`). |
 | RNF-043 | Testes DEVEM ser determinísticos, independentes entre si e executáveis offline (sem depender de serviços externos reais). | Execução local. |
 
@@ -178,7 +178,7 @@ Os requisitos de testes automatizados são exigíveis a partir da **fase de test
 | ID | Requisito |
 | --- | --- |
 | RNF-080 | IDE padrão: VS Code, com as extensões ESLint e Prettier e uma de assistente de IA. Versão do Node.js: 24 LTS (mínimo 20), declarada em `engines` no `package.json`. |
-| RNF-081 | O ambiente local DEVE subir com `docker compose up -d` (MySQL do Núcleo; cada novo serviço acrescenta seu próprio banco) e variáveis definidas a partir do `.env.example`. O arquivo `.env` NUNCA é versionado. |
+| RNF-081 | O ambiente local DEVE subir com `docker compose up -d` (PostgreSQL do Núcleo; cada novo serviço acrescenta seu próprio banco) e variáveis definidas a partir do `.env.example`. O arquivo `.env` NUNCA é versionado. |
 | RNF-082 | Formatação automática obrigatória: Prettier + ESLint no backend e no frontend (introduzidos por `RF-BE-001` e `RF-FE-001`, conforme RNF-015). |
 | RNF-083 | O arquivo `AGENTS.md` na raiz DEVE orientar os assistentes de IA sobre como trabalhar no projeto e apontar para o README e para estes requisitos, sem repeti-los. |
 

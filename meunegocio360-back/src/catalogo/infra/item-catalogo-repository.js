@@ -26,7 +26,7 @@ const COLUNA_DE_ORDENACAO = Object.freeze({
   criadoEm: 'item_catalogo.criado_em',
 });
 
-// RNF-033: o mysql2 devolve DECIMAL como string; o preço não passa por Number.
+// RNF-033: o pg devolve NUMERIC como string; o preço não passa por Number.
 function paraItem(linha) {
   return {
     id: binarioParaUuid(linha.id),
@@ -62,10 +62,12 @@ function paraLinha(dados) {
 }
 
 // RNF-BE-15: a violação de unicidade do código vira AppError, sem repassar a mensagem do driver.
+const PG_VIOLACAO_DE_UNICIDADE = '23505'; // SQLSTATE unique_violation
+
 function traduzirErro(erro) {
   if (
-    erro?.code === 'ER_DUP_ENTRY' &&
-    String(erro.sqlMessage ?? '').includes('uk_item_catalogo_empresa_codigo')
+    erro?.code === PG_VIOLACAO_DE_UNICIDADE &&
+    erro.constraint === 'uk_item_catalogo_empresa_codigo'
   ) {
     return erroCodigoDuplicado();
   }
@@ -79,7 +81,7 @@ function aplicarFiltros(consulta, { q, tipo, categoriaId, situacao }) {
   if (situacao === 'ATIVO') consulta.where('item_catalogo.ativo', true);
   if (situacao === 'INATIVO') consulta.where('item_catalogo.ativo', false);
   if (q) {
-    // Nome e código usam a collation utf8mb4_0900_ai_ci (sem acento e sem caixa).
+    // Nome e código usam a collation sem_acento (sem acento e sem caixa).
     const termo = `%${escaparLike(q)}%`;
     consulta.where((qb) =>
       qb.where('item_catalogo.nome', 'like', termo).orWhere('item_catalogo.codigo', 'like', termo),
@@ -120,7 +122,8 @@ export function criarItemCatalogoRepository(knex) {
       let consulta = comCategoria(daEmpresa(empresaId, trx))
         .select(COLUNAS)
         .where('item_catalogo.id', uuidParaBinario(id));
-      if (bloquear) consulta = consulta.forUpdate();
+      // O PostgreSQL não aceita FOR UPDATE no lado anulável do LEFT JOIN: trava só o item.
+      if (bloquear) consulta = consulta.forUpdate('item_catalogo');
       const linha = await consulta.first();
       return linha ? paraItem(linha) : null;
     },

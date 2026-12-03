@@ -22,8 +22,8 @@ O `meunegocio360-back` é criado neste requisito (`npm init`, com `"type": "modu
 | Dependência | Tipo | Para quê |
 | --- | --- | --- |
 | `express` | produção | Servidor HTTP e rotas (Express 5) |
-| `mysql2` | produção | Driver do MySQL usado pelo Knex |
-| `knex` | produção | Migrations, seeds e acesso ao MySQL (RNF-BE-20) |
+| `pg` | produção | Driver do PostgreSQL usado pelo Knex (substituiu o `mysql2`, ADR 0002) |
+| `knex` | produção | Migrations, seeds e acesso ao PostgreSQL (RNF-BE-20) |
 | `zod` | produção | Validação da entrada e das variáveis de ambiente (RNF-BE-32) |
 | `jsonwebtoken` | produção | Emissão e validação do JWT de acesso |
 | `bcrypt` | produção | Hash e verificação de senha |
@@ -129,31 +129,31 @@ Migration `<timestamp>_criar_tabela_usuario.js`:
 
 | Coluna | Tipo | Restrições |
 | --- | --- | --- |
-| `id` | `BINARY(16)` (UUID) | PK |
+| `id` | `uuid` | PK |
 | `nome` | `VARCHAR(120)` | `NOT NULL` |
 | `email` | `VARCHAR(160)` | `NOT NULL`, `UNIQUE` |
 | `senha_hash` | `VARCHAR(60)` | `NOT NULL` (BCrypt, formato `$2b$...`, custo ≥ 12) |
 | `perfil` | `VARCHAR(20)` | `NOT NULL` (`ADMIN`, `USUARIO`) |
 | `ativo` | `BOOLEAN` | `NOT NULL`, padrão `TRUE` |
 | `tentativas_falhas` | `INT` | `NOT NULL`, padrão `0` |
-| `bloqueado_ate` | `DATETIME(6)` | nulo (UTC) |
-| `ultimo_login_em` | `DATETIME(6)` | nulo (UTC) |
-| `criado_em`, `atualizado_em` | `DATETIME(6)` | `NOT NULL` (UTC) |
+| `bloqueado_ate` | `timestamptz(6)` | nulo (UTC) |
+| `ultimo_login_em` | `timestamptz(6)` | nulo (UTC) |
+| `criado_em`, `atualizado_em` | `timestamptz(6)` | `NOT NULL` (UTC) |
 | `versao` | `BIGINT` | `NOT NULL`, padrão `0` (controle otimista) |
 
 Migration `<timestamp>_criar_tabela_refresh_token.js`:
 
 | Coluna | Tipo | Restrições |
 | --- | --- | --- |
-| `id` | `BINARY(16)` (UUID) | PK |
-| `usuario_id` | `BINARY(16)` | `NOT NULL`, FK para `usuario`, indexada |
-| `familia_id` | `BINARY(16)` | `NOT NULL`, indexada |
+| `id` | `uuid` | PK |
+| `usuario_id` | `uuid` | `NOT NULL`, FK para `usuario`, indexada |
+| `familia_id` | `uuid` | `NOT NULL`, indexada |
 | `token_hash` | `CHAR(64)` | `NOT NULL`, `UNIQUE` (SHA-256 em hexadecimal) |
-| `expira_em` | `DATETIME(6)` | `NOT NULL` (UTC) |
-| `revogado_em` | `DATETIME(6)` | nulo (UTC) |
-| `criado_em` | `DATETIME(6)` | `NOT NULL` (UTC) |
+| `expira_em` | `timestamptz(6)` | `NOT NULL` (UTC) |
+| `revogado_em` | `timestamptz(6)` | nulo (UTC) |
+| `criado_em` | `timestamptz(6)` | `NOT NULL` (UTC) |
 
-No Knex, `BINARY(16)` é declarado com `table.binary('id', 16)` e `DATETIME(6)` com `table.datetime('criado_em', { precision: 6 })`.
+No Knex, `uuid` é declarado com `table.uuid('id')` e `timestamptz(6)` com `table.timestamp('criado_em', { useTz: true, precision: 6 })` (ADR 0002).
 
 Tokens expirados ou revogados há mais de 30 dias DEVEM ser removidos por uma rotina periódica: um job em `auth/infra` iniciado por `server.js` com `setInterval(limpar, intervalo).unref()` (o `unref()` não impede o processo de encerrar). Não registrar IP nem *user-agent*.
 
@@ -251,7 +251,7 @@ Implementados na fase de testes. Até lá, os critérios de aceite são verifica
 
 - **Unitários** (Vitest, sem Express nem banco): casos de uso de login, refresh e logout (sucesso, senha errada, usuário inexistente, inativo, bloqueio e desbloqueio por tempo, rotação, expiração, reuso e revogação de família), com repositórios falsos e `clock` controlado; emissão e validação do JWT (expirado, adulterado, `alg` errado, `alg: none`).
 - **HTTP** (Supertest sobre o `app`): contrato de todos os endpoints, atributos do cookie, formato `problem+json`, cabeçalhos `Retry-After`, `WWW-Authenticate` e `X-Request-Id`, verificação de `Origin`.
-- **Integração** (Testcontainers MySQL + migrations Knex): migrations aplicam-se do zero, unicidade de e-mail e de `token_hash`, fluxo completo login → `me` → refresh → logout, reuso de token.
+- **Integração** (Testcontainers PostgreSQL + migrations Knex): migrations aplicam-se do zero, unicidade de e-mail e de `token_hash`, fluxo completo login → `me` → refresh → logout, reuso de token.
 - **Segurança:** mesma resposta (corpo e status) para e-mail inexistente e senha incorreta; endpoint arbitrário sem token retorna 401; o refresh token nunca é gravado em claro no banco nem aparece em logs.
 - **Concorrência:** duas renovações simultâneas (`Promise.all`) com o mesmo refresh token não podem produzir dois tokens válidos.
 - **Arquitetura:** regras de camadas da feature `auth` com `dependency-cruiser`.

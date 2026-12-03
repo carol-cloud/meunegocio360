@@ -17,7 +17,7 @@ As palavras **DEVE**, **NÃO DEVE**, **DEVERIA** e **PODE** seguem a RFC 2119: *
 | Plataforma | Node.js 24 LTS (mínimo 20) |
 | Linguagem | JavaScript com ES Modules (`"type": "module"`), sem TypeScript |
 | Framework HTTP | Express 5 |
-| Banco de dados | MySQL 8.x, um banco por serviço, acessado com Knex + mysql2 |
+| Banco de dados | PostgreSQL 18, um banco por serviço, acessado com Knex + pg ([ADR 0002](./adr/0002-banco-postgresql.md)) |
 | Validação e contratos | Zod (entrada) e OpenAPI com swagger-jsdoc + swagger-ui-express |
 | Arquitetura | API REST *stateless*, versionada em `/api/v1` |
 | Padrão de projeto | **MVC** dentro de cada serviço e **microsserviços** entre os módulos de negócio |
@@ -78,10 +78,10 @@ O campo `code` é um identificador estável, em `UPPER_SNAKE_CASE`, usado pelo f
 | --- | --- |
 | RNF-BE-20 | Schema evoluído exclusivamente por migrations Knex em `db/migrations`, criadas com `npm run migrate:make -- <descricao>` (nome gerado: `<timestamp>_<descricao>.js`, em ES Modules, exportando `up` e `down`). Migrations aplicadas NUNCA são editadas: correções entram em uma migration nova. |
 | RNF-BE-21 | NADA cria ou altera tabelas fora das migrations: sem `CREATE TABLE` na inicialização da aplicação, sem ferramentas de sincronização automática de schema (como o `sync()` de ORMs). |
-| RNF-BE-22 | Tabelas em `snake_case` e no **singular** (ex.: `usuario`). Toda tabela tem `id` (UUID em `BINARY(16)`), `criado_em`, `atualizado_em` (`DATETIME(6)` em UTC) e `versao` (`BIGINT`, controle otimista). A conversão UUID ↔ `BINARY(16)` fica em um helper de `shared/db` (`uuidParaBinario`, `binarioParaUuid`) ou usa `UUID_TO_BIN()`/`BIN_TO_UUID()` do MySQL, nunca espalhada pelo código. Atualizações com controle otimista usam `UPDATE ... SET versao = versao + 1 WHERE id = ? AND versao = ?`; se nenhuma linha for afetada, o caso de uso responde `409`. A conexão do Knex DEVE usar `timezone: 'Z'` (UTC). |
+| RNF-BE-22 | Tabelas em `snake_case` e no **singular** (ex.: `usuario`). Toda tabela tem `id` (UUID no tipo nativo `uuid`), `criado_em`, `atualizado_em` (`timestamptz(6)`, em UTC) e `versao` (`BIGINT`, controle otimista). A validação e normalização do UUID ficam em um helper de `shared/db` (`uuidParaBinario`, `binarioParaUuid`; nomes mantidos do MySQL, ver ADR 0002), nunca espalhadas pelo código. Atualizações com controle otimista usam `UPDATE ... SET versao = versao + 1 WHERE id = ? AND versao = ?`; se nenhuma linha for afetada, o caso de uso responde `409`. A conexão do Knex DEVE fixar a sessão em UTC (`options: '-c TimeZone=UTC'`). |
 | RNF-BE-23 | Restrições de integridade (`NOT NULL`, `UNIQUE`, chaves estrangeiras, índices em colunas de busca) DEVEM existir no banco (nas migrations), e não apenas na validação Zod. |
 | RNF-BE-24 | Dados de seed apenas para desenvolvimento, em `db/seeds`. Todo arquivo de seed DEVE começar recusando a execução quando `NODE_ENV === 'production'`. Nunca em produção. |
-| RNF-BE-25 | Na fase de testes, testes de repositório e de integração DEVEM usar MySQL real via Testcontainers (`@testcontainers/mysql`), e não SQLite ou outro banco com dialeto diferente. |
+| RNF-BE-25 | Na fase de testes, testes de repositório e de integração DEVEM usar PostgreSQL real via Testcontainers (`@testcontainers/postgresql`), e não SQLite ou outro banco com dialeto diferente. |
 
 ## 4. Configuração e ambientes
 
@@ -100,7 +100,7 @@ O campo `code` é um identificador estável, em `UPPER_SNAKE_CASE`, usado pelo f
 | RNF-BE-43 | Um middleware DEVE ler ou gerar `X-Request-Id` (`crypto.randomUUID()`), guardá-lo em `AsyncLocalStorage` e no logger da requisição (`pino-http`, opção `genReqId`), e devolvê-lo no cabeçalho da resposta e no campo `traceId` dos erros. |
 | RNF-BE-44 | Logs estruturados em JSON com `pino`/`pino-http` (em desenvolvimento PODE usar `pino-pretty` como *devDependency*). Proibido `console.log` no código da aplicação. O logger DEVE usar `redact` para `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]` e campos `senha`/`token`. Eventos de segurança (login com sucesso, falha, bloqueio) DEVEM ser registrados **sem** senha, token ou e-mail completo (mascarar: `a***@dominio.com`). |
 | RNF-BE-45 | `npm run lint && npm run format:check` DEVE passar antes de cada PR. A partir da fase de testes, `npm test` (testes, regras de arquitetura e cobertura) também entra nessa verificação. |
-| RNF-BE-46 | Na fase de testes: Vitest; Supertest para a camada HTTP (sobre o `app` exportado por `app.js`, sem subir o servidor); Testcontainers MySQL para persistência e integração; cobertura com `@vitest/coverage-v8`; regras de camadas com `dependency-cruiser`. Dependências externas são substituídas nos testes unitários graças à injeção por *factory* (RNF-BE-03), sem bibliotecas de *mock* de módulos. |
+| RNF-BE-46 | Na fase de testes: Vitest; Supertest para a camada HTTP (sobre o `app` exportado por `app.js`, sem subir o servidor); Testcontainers PostgreSQL para persistência e integração; cobertura com `@vitest/coverage-v8`; regras de camadas com `dependency-cruiser`. Dependências externas são substituídas nos testes unitários graças à injeção por *factory* (RNF-BE-03), sem bibliotecas de *mock* de módulos. |
 
 ---
 

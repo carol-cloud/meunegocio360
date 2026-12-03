@@ -1,11 +1,11 @@
 // RF-BE-002 — RN-07: perfis ADMIN, OPERADOR_COMERCIAL e OPERADOR_FINANCEIRO.
 // O CHECK ck_usuario_perfil (RF-BE-001) só aceita ADMIN/USUARIO: ele é removido ANTES do
-// UPDATE (senão o MySQL rejeita com ER_CHECK_CONSTRAINT_VIOLATED) e recriado depois.
+// UPDATE (senão o PostgreSQL rejeita com SQLSTATE 23514, check_violation) e recriado depois.
 const PERFIS_NOVOS = "'ADMIN', 'OPERADOR_COMERCIAL', 'OPERADOR_FINANCEIRO'";
 const PERFIS_ANTIGOS = "'ADMIN', 'USUARIO'";
 
 async function recriarCheck(knex, perfis) {
-  await knex.raw('ALTER TABLE usuario DROP CHECK ck_usuario_perfil');
+  await knex.raw('ALTER TABLE usuario DROP CONSTRAINT ck_usuario_perfil');
   return async () => {
     await knex.raw(
       `ALTER TABLE usuario ADD CONSTRAINT ck_usuario_perfil CHECK (perfil IN (${perfis}))`,

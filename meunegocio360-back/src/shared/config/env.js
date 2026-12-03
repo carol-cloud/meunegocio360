@@ -22,7 +22,7 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 
   DB_HOST: textoObrigatorio,
-  DB_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
+  DB_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
   DB_NAME: textoObrigatorio,
   DB_USER: textoObrigatorio,
   DB_PASSWORD: textoObrigatorio,

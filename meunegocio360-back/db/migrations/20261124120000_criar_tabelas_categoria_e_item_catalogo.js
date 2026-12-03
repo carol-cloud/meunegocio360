@@ -1,13 +1,13 @@
 // RF-BE-005 — Modelo de dados: categoria e item_catalogo, sempre vinculados a uma empresa (RNF-096).
 export async function up(knex) {
   await knex.schema.createTable('categoria', (table) => {
-    table.specificType('id', 'BINARY(16)').notNullable().primary();
-    table.specificType('empresa_id', 'BINARY(16)').notNullable();
-    // RN-06: a collation ai_ci torna a unicidade do nome insensível a acentos e maiúsculas.
-    table.string('nome', 80).notNullable().collate('utf8mb4_0900_ai_ci');
+    table.uuid('id').notNullable().primary();
+    table.uuid('empresa_id').notNullable();
+    // RN-06: a collation sem_acento torna a unicidade do nome insensível a acentos e maiúsculas.
+    table.specificType('nome', 'VARCHAR(80) COLLATE sem_acento').notNullable();
     table.boolean('ativo').notNullable().defaultTo(true);
-    table.datetime('criado_em', { precision: 6 }).notNullable();
-    table.datetime('atualizado_em', { precision: 6 }).notNullable();
+    table.timestamp('criado_em', { useTz: true, precision: 6 }).notNullable();
+    table.timestamp('atualizado_em', { useTz: true, precision: 6 }).notNullable();
     table.bigInteger('versao').notNullable().defaultTo(0);
 
     table.foreign('empresa_id', 'fk_categoria_empresa').references('id').inTable('empresa');
@@ -15,13 +15,13 @@ export async function up(knex) {
   });
 
   await knex.schema.createTable('item_catalogo', (table) => {
-    table.specificType('id', 'BINARY(16)').notNullable().primary();
-    table.specificType('empresa_id', 'BINARY(16)').notNullable();
-    table.specificType('categoria_id', 'BINARY(16)').nullable();
+    table.uuid('id').notNullable().primary();
+    table.uuid('empresa_id').notNullable();
+    table.uuid('categoria_id').nullable();
     table.string('tipo', 10).notNullable().checkIn(['PRODUTO', 'SERVICO'], 'ck_item_catalogo_tipo');
     // RN-10: busca por código sem distinguir maiúsculas e acentos.
-    table.string('codigo', 40).nullable().collate('utf8mb4_0900_ai_ci');
-    table.string('nome', 150).notNullable().collate('utf8mb4_0900_ai_ci');
+    table.specificType('codigo', 'VARCHAR(40) COLLATE sem_acento').nullable();
+    table.specificType('nome', 'VARCHAR(150) COLLATE sem_acento').notNullable();
     table.string('descricao', 500).nullable();
     table.string('unidade', 6).notNullable();
     // RN-03: CHECK (preco >= 0). Não usar .checkPositive(), que gera "> 0" e barraria o preço zero.
@@ -31,8 +31,8 @@ export async function up(knex) {
     table.decimal('estoque_minimo', 15, 3).notNullable().defaultTo(0);
     table.check('?? >= 0', ['estoque_minimo'], 'ck_item_catalogo_estoque_minimo');
     table.boolean('ativo').notNullable().defaultTo(true);
-    table.datetime('criado_em', { precision: 6 }).notNullable();
-    table.datetime('atualizado_em', { precision: 6 }).notNullable();
+    table.timestamp('criado_em', { useTz: true, precision: 6 }).notNullable();
+    table.timestamp('atualizado_em', { useTz: true, precision: 6 }).notNullable();
     table.bigInteger('versao').notNullable().defaultTo(0);
 
     table.foreign('empresa_id', 'fk_item_catalogo_empresa').references('id').inTable('empresa');

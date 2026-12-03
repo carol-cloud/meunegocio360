@@ -182,7 +182,7 @@ Os requisitos de testes automatizados são exigíveis a partir da **fase de test
 | ID | Requisito |
 | --- | --- |
 | RNF-080 | IDE padrão: VS Code, com extensões de linguagem (Java e ESLint) e de assistente de IA. |
-| RNF-081 | O ambiente local DEVE subir com `docker compose up -d` (MySQL do Núcleo; cada novo serviço acrescenta seu próprio banco) e variáveis definidas a partir do `.env.example`. O arquivo `.env` NUNCA é versionado. |
+| RNF-081 | O ambiente local DEVE subir com `docker compose up -d` (PostgreSQL do Núcleo; cada novo serviço acrescenta seu próprio banco) e variáveis definidas a partir do `.env.example`. O arquivo `.env` NUNCA é versionado. |
 | RNF-082 | Formatação automática obrigatória: Spotless (google-java-format) no backend e Prettier + ESLint no frontend (ferramentas introduzidas por `RF-BE-001` e `RF-FE-001`, conforme RNF-015). |
 | RNF-083 | O arquivo `AGENTS.md` na raiz DEVE orientar os assistentes de IA sobre como trabalhar no projeto e apontar para o README e para estes requisitos, sem repeti-los. |
 

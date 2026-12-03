@@ -1,7 +1,7 @@
 import { erroCategoriaEmUso, erroCategoriaNaoEncontrada } from './erros.js';
 
 // Caso de uso: DELETE /categorias/{id} (RN-06). Conta os itens vinculados antes de excluir; a FK sem
-// cascata garante a regra no banco (ER_ROW_IS_REFERENCED_2, traduzido pelo repositório).
+// cascata garante a regra no banco (SQLSTATE 23503 em fk_item_catalogo_categoria, traduzido pelo repositório).
 export function makeExcluirCategoriaUseCase({
   transacao,
   categoriaRepository,
