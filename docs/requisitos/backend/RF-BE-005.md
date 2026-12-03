@@ -23,7 +23,7 @@ Como **administrador ou operador comercial**, quero **manter um catálogo de ite
 
 ## Dependências introduzidas
 
-Nenhuma biblioteca nova (RNF-015). Os valores monetários seguem RNF-033: decimal em *string*, nunca `Number` (o `Number` do JavaScript é ponto flutuante). O mysql2 já devolve colunas `DECIMAL` como *string*; a opção `decimalNumbers` NÃO DEVE ser ligada na conexão do Knex.
+Nenhuma biblioteca nova (RNF-015). Os valores monetários seguem RNF-033: decimal em *string*, nunca `Number` (o `Number` do JavaScript é ponto flutuante). O `pg` já devolve colunas `NUMERIC` como *string*; NÃO registre um *parser* de tipo (`pg.types.setTypeParser`) que converta `NUMERIC` em `Number`.
 
 ## Estrutura no código
 
@@ -32,7 +32,7 @@ Nenhuma biblioteca nova (RNF-015). Os valores monetários seguem RNF-033: decima
 | `src/catalogo/api/` | `routes.js` com as rotas de `/categorias` e `/itens-catalogo`, todas com `exigirPerfil(PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL)`; `controller.js`; `schemas.js` (Zod); `mappers.js` (`toItemCatalogoResponse`, `toCategoriaResponse`). |
 | `src/catalogo/application/` | Casos de uso de categoria e de item, e `erros.js`. |
 | `src/catalogo/domain/` | Regras puras (imutabilidade do `tipo`, unidade padrão por tipo). |
-| `src/catalogo/infra/` | `categoria-repository.js` e `item-catalogo-repository.js` (Knex, sempre por `empresa_id`; tradução de erros do mysql2, RNF-BE-15). |
+| `src/catalogo/infra/` | `categoria-repository.js` e `item-catalogo-repository.js` (Knex, sempre por `empresa_id`; tradução de erros do `pg` pelo SQLSTATE, RNF-BE-15). |
 | `src/catalogo/index.js` | `criarModuloCatalogo({ knex, clock, obterEmpresaAtivaId, verificadoresDeVinculoItem })`, composto em `src/app.js`. |
 
 ## Regras de negócio
@@ -44,7 +44,7 @@ Nenhuma biblioteca nova (RNF-015). Os valores monetários seguem RNF-033: decima
 | RN-03 | O **preço** é obrigatório, decimal em *string* com até 2 casas, **não pode ser negativo** (`0` é permitido; valor negativo retorna `400` `VALIDATION_ERROR` no campo `preco`) e limitado a `9999999999.99`. | `preco: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/)`: rejeita sinal, vírgula, notação científica e texto. O valor segue como *string* até o Knex. `CHECK (preco >= 0)` também no banco. |
 | RN-04 | Item: `nome` obrigatório (2 a 150), `descricao` opcional (até 500), `unidade` (1 a 6 caracteres em maiúsculas; padrão `UN` para produto e `H` para serviço), `codigo` opcional (até 40; **único por empresa** quando informado, `409` `ITEM_CODE_DUPLICATE`) e `categoriaId` opcional. | Padrão da `unidade` aplicado no domínio, a partir do `tipo`. `codigo` vazio vira `null`. `ER_DUP_ENTRY` em `uk_item_catalogo_empresa_codigo` vira `ITEM_CODE_DUPLICATE`. |
 | RN-05 | A categoria do item DEVE existir na empresa ativa e estar **ativa** no momento da associação (`422` `CATEGORY_INVALID`). Inativar uma categoria NÃO altera os itens que a usam. | O caso de uso busca a categoria por `id` **e** `empresa_id` antes de gravar o item. |
-| RN-06 | Categoria: `nome` obrigatório (2 a 80), **único por empresa** sem distinguir maiúsculas e acentos (`409` `CATEGORY_NAME_DUPLICATE`). Uma categoria **com itens vinculados não pode ser excluída** (`422` `CATEGORY_IN_USE`, com a quantidade de itens no `detail`); pode ser inativada. | A unicidade sem acento/caixa vem do índice `uk_categoria_empresa_nome` sobre coluna com *collation* `utf8mb4_0900_ai_ci`. A exclusão conta os itens (`count`) antes do `DELETE`; a FK sem cascata garante no banco (`ER_ROW_IS_REFERENCED_2` também vira `CATEGORY_IN_USE`). |
+| RN-06 | Categoria: `nome` obrigatório (2 a 80), **único por empresa** sem distinguir maiúsculas e acentos (`409` `CATEGORY_NAME_DUPLICATE`). Uma categoria **com itens vinculados não pode ser excluída** (`422` `CATEGORY_IN_USE`, com a quantidade de itens no `detail`); pode ser inativada. | A unicidade sem acento/caixa vem do índice `uk_categoria_empresa_nome` sobre coluna com *collation* `sem_acento`. A exclusão conta os itens (`count`) antes do `DELETE`; a FK sem cascata garante no banco (`ER_ROW_IS_REFERENCED_2` também vira `CATEGORY_IN_USE`). |
 | RN-07 | O campo `estoque_minimo` existe no banco (`DECIMAL(15,3)`, `NOT NULL`, padrão `0`) e **não é exposto na API** nesta fase: nenhum *schema* Zod o recebe e nenhum mapeador o devolve. Ele será usado por Suprimentos. | Os repositórios selecionam colunas explicitamente (sem `SELECT *`); o *schema* de entrada é estrito, de modo que `estoqueMinimo` no corpo é rejeitado. |
 | RN-08 | Um item do tipo `SERVICO` **nunca** é retornado por consultas de produtos: o filtro `tipo=PRODUTO` o exclui. Telas e serviços de **controle de estoque** DEVEM consultar o catálogo com `tipo=PRODUTO`. | `where('tipo', tipo)` por igualdade, nunca `whereNot('tipo', 'SERVICO')`. |
 | RN-09 | Um item com **vínculo** (venda, compra) NÃO PODE ser excluído, apenas **inativado** (RNF-097): `422` `ITEM_HAS_HISTORY`. A verificação usa o ponto de extensão de verificadores de vínculo, nos moldes de [RF-BE-003 (RN-06)](./RF-BE-003.md#regras-de-negócio): lista vazia nesta fase. | Verificadores `async ({ itemId, empresaId, trx }) => boolean`, injetados em `verificadoresDeVinculoItem`. |
@@ -122,18 +122,18 @@ Entrada (`POST`/`PUT`): `tipo`, `codigo`, `nome`, `descricao`, `unidade`, `preco
 
 Migration Knex `<timestamp>_criar_tabelas_categoria_e_item_catalogo.js` (RNF-BE-20; nomes de restrições ilustrativos, mas DEVEM ser explícitos). O `down` remove `item_catalogo` antes de `categoria`.
 
-**`categoria`:** `id` (`BINARY(16)`, PK), `empresa_id` (`BINARY(16)`, `NOT NULL`, `fk_categoria_empresa`), `nome` `VARCHAR(80)` com `.collate('utf8mb4_0900_ai_ci')`, `ativo` `BOOLEAN` e as colunas padrão (RNF-BE-22). `UNIQUE (empresa_id, nome)` (`uk_categoria_empresa_nome`).
+**`categoria`:** `id` (`uuid`, PK), `empresa_id` (`uuid`, `NOT NULL`, `fk_categoria_empresa`), `nome` `VARCHAR(80) COLLATE sem_acento` (via `specificType`), `ativo` `BOOLEAN` e as colunas padrão (RNF-BE-22). `UNIQUE (empresa_id, nome)` (`uk_categoria_empresa_nome`).
 
 **`item_catalogo`:**
 
 | Coluna | Tipo | Restrições | No Knex |
 | --- | --- | --- | --- |
-| `id` | `BINARY(16)` | PK | `table.specificType('id', 'BINARY(16)').notNullable().primary()` |
-| `empresa_id` | `BINARY(16)` | `NOT NULL`, FK para `empresa` (`fk_item_catalogo_empresa`) | |
-| `categoria_id` | `BINARY(16)` | `NULL`, FK para `categoria` (`fk_item_catalogo_categoria`), indexada, **sem** `ON DELETE CASCADE` | `table.foreign('categoria_id', 'fk_item_catalogo_categoria').references('id').inTable('categoria')` |
+| `id` | `uuid` | PK | `table.uuid('id').notNullable().primary()` |
+| `empresa_id` | `uuid` | `NOT NULL`, FK para `empresa` (`fk_item_catalogo_empresa`) | |
+| `categoria_id` | `uuid` | `NULL`, FK para `categoria` (`fk_item_catalogo_categoria`), indexada, **sem** `ON DELETE CASCADE` | `table.foreign('categoria_id', 'fk_item_catalogo_categoria').references('id').inTable('categoria')` |
 | `tipo` | `VARCHAR(10)` | `NOT NULL` (`PRODUTO`, `SERVICO`) | `.checkIn(['PRODUTO', 'SERVICO'], 'ck_item_catalogo_tipo')` |
-| `codigo` | `VARCHAR(40)` | `NULL`; `UNIQUE (empresa_id, codigo)` (`uk_item_catalogo_empresa_codigo`; o MySQL aceita vários `NULL`) | |
-| `nome` | `VARCHAR(150)` | `NOT NULL`, *collation* `utf8mb4_0900_ai_ci` | |
+| `codigo` | `VARCHAR(40)` | `NULL`; `UNIQUE (empresa_id, codigo)` (`uk_item_catalogo_empresa_codigo`; o PostgreSQL aceita vários `NULL`), *collation* `sem_acento` | |
+| `nome` | `VARCHAR(150)` | `NOT NULL`, *collation* `sem_acento` | |
 | `descricao` | `VARCHAR(500)` | `NULL` | |
 | `unidade` | `VARCHAR(6)` | `NOT NULL` | |
 | `preco` | `DECIMAL(12,2)` | `NOT NULL`, `CHECK (preco >= 0)` | `table.decimal('preco', 12, 2).notNullable()` + `table.check('?? >= 0', ['preco'], 'ck_item_catalogo_preco')`. NÃO use `.checkPositive()`: no Knex 3.3 ele gera `> 0` e rejeitaria o preço zero |
@@ -253,7 +253,7 @@ Implementados na fase de testes (RNF-016). Até lá, os critérios de aceite sã
 
 - **Unitários** (Vitest): regras RN-02 a RN-09 (imutabilidade do tipo, unidade padrão, categoria ativa, regex do preço), verificador de vínculo falso.
 - **HTTP** (Supertest sobre o `app`): matriz de perfis, formato dos erros, `preco` serializado como *string* (`typeof body.preco === 'string'`) e ausência de `estoqueMinimo`.
-- **Integração** (Testcontainers MySQL + migrations Knex): `CHECK` de preço, unicidade de `codigo` e de nome de categoria (sem acento/caixa), filtros combinados, *round-trip* do decimal sem perda e garantia de que `tipo=PRODUTO` nunca retorna serviços.
+- **Integração** (Testcontainers PostgreSQL + migrations Knex): `CHECK` de preço, unicidade de `codigo` e de nome de categoria (sem acento/caixa), filtros combinados, *round-trip* do decimal sem perda e garantia de que `tipo=PRODUTO` nunca retorna serviços.
 
 ## Pontos de atenção ao revisar código gerado por IA
 

@@ -1,19 +1,25 @@
 // RF-BE-003 — Modelo de dados: tabela cliente, sempre vinculada a uma empresa (RNF-096).
+// RNF-BE-26: collation ICU não determinística, que compara sem distinguir maiúsculas e acentos
+// (equivalente à utf8mb4_0900_ai_ci do MySQL). Também é usada por fornecedor, categoria e
+// item_catalogo. O Knex ignora .collate() no PostgreSQL, por isso as colunas usam specificType.
 export async function up(knex) {
+  await knex.raw(
+    "CREATE COLLATION IF NOT EXISTS sem_acento (provider = icu, locale = 'und-u-ks-level1', deterministic = false)",
+  );
   await knex.schema.createTable('cliente', (table) => {
-    table.specificType('id', 'BINARY(16)').notNullable().primary();
-    table.specificType('empresa_id', 'BINARY(16)').notNullable();
+    table.uuid('id').notNullable().primary();
+    table.uuid('empresa_id').notNullable();
     table
       .string('tipo_pessoa', 10)
       .notNullable()
       .checkIn(['FISICA', 'JURIDICA'], 'ck_cliente_tipo_pessoa');
-    table.string('nome', 150).notNullable().collate('utf8mb4_0900_ai_ci');
+    table.specificType('nome', 'VARCHAR(150) COLLATE sem_acento').notNullable();
     table.string('documento', 14).notNullable();
     table.string('email', 160).nullable();
     table.string('telefone', 11).nullable();
     table.boolean('ativo').notNullable().defaultTo(true);
-    table.datetime('criado_em', { precision: 6 }).notNullable();
-    table.datetime('atualizado_em', { precision: 6 }).notNullable();
+    table.timestamp('criado_em', { useTz: true, precision: 6 }).notNullable();
+    table.timestamp('atualizado_em', { useTz: true, precision: 6 }).notNullable();
     table.bigInteger('versao').notNullable().defaultTo(0);
 
     table.foreign('empresa_id', 'fk_cliente_empresa').references('id').inTable('empresa');
@@ -25,4 +31,5 @@ export async function up(knex) {
 
 export async function down(knex) {
   await knex.schema.dropTable('cliente');
+  await knex.raw('DROP COLLATION IF EXISTS sem_acento');
 }

@@ -25,15 +25,18 @@ function paraLinha(dados) {
   return linha;
 }
 
-// RNF-BE-15: erros do mysql2 viram AppError, identificados pelo código e pela restrição.
+// RNF-BE-15: erros do pg viram AppError, identificados pelo SQLSTATE e pelo nome da restrição.
+const PG_VIOLACAO_DE_UNICIDADE = '23505';
+const PG_VIOLACAO_DE_CHAVE_ESTRANGEIRA = '23503';
+
 function traduzirErro(erro, { quantidadeDeItens } = {}) {
-  if (
-    erro?.code === 'ER_DUP_ENTRY' &&
-    String(erro.sqlMessage ?? '').includes('uk_categoria_empresa_nome')
-  ) {
+  if (erro?.code === PG_VIOLACAO_DE_UNICIDADE && erro.constraint === 'uk_categoria_empresa_nome') {
     return erroNomeDeCategoriaDuplicado();
   }
-  if (erro?.code === 'ER_ROW_IS_REFERENCED_2') {
+  if (
+    erro?.code === PG_VIOLACAO_DE_CHAVE_ESTRANGEIRA &&
+    erro.constraint === 'fk_item_catalogo_categoria'
+  ) {
     return erroCategoriaEmUso(quantidadeDeItens ?? 1);
   }
   return erro;

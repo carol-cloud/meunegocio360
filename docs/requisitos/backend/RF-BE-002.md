@@ -28,7 +28,7 @@ Como **administrador**, quero **cadastrar os dados da minha empresa (razão soci
 
 ## Dependências introduzidas
 
-Nenhuma biblioteca nova (RNF-015). O requisito reutiliza `express`, `knex`/`mysql2`, `zod`, `bcrypt` (seed) e `swagger-jsdoc` já introduzidos por [RF-BE-001](./RF-BE-001.md). A validação do fuso horário usa a API nativa `Intl` do Node.
+Nenhuma biblioteca nova (RNF-015). O requisito reutiliza `express`, `knex`/`pg`, `zod`, `bcrypt` (seed) e `swagger-jsdoc` já introduzidos por [RF-BE-001](./RF-BE-001.md). A validação do fuso horário usa a API nativa `Intl` do Node.
 
 Variável de ambiente nova: `SEED_FINANCEIRO_SENHA` (somente desenvolvimento), acrescentada ao *schema* de `src/shared/config/env.js` como opcional (igual às demais `SEED_*`) e ao `.env.example`. `SEED_USUARIO_SENHA` passa a ser a senha do usuário `OPERADOR_COMERCIAL`.
 
@@ -47,7 +47,7 @@ Variável de ambiente nova: `SEED_FINANCEIRO_SENHA` (somente desenvolvimento), a
 | `src/empresa/api/` | `routes.js` (com `exigirPerfil` e anotações `@openapi`), `controller.js`, `schemas.js` (Zod), `mappers.js` (`toEmpresaResponse`). |
 | `src/empresa/application/` | Casos de uso (consultar, cadastrar, editar, alterar situação), `erros.js` e a função de empresa ativa. |
 | `src/empresa/domain/` | Regras puras (RN-02, RN-04). |
-| `src/empresa/infra/empresa-repository.js` | Acesso com Knex e tradução de `ER_DUP_ENTRY` (RNF-BE-15). |
+| `src/empresa/infra/empresa-repository.js` | Acesso com Knex e tradução da violação de unicidade (SQLSTATE `23505`) (RNF-BE-15). |
 | `src/empresa/index.js` | `criarModuloEmpresa(...)`, que devolve o `router` e `obterEmpresaAtivaId`. |
 | `src/app.js` | Monta o router da empresa **dentro** do router protegido `/api/v1`, depois da autenticação. |
 
@@ -140,7 +140,7 @@ O `down` faz o inverso (`OPERADOR_COMERCIAL` → `USUARIO`; e recusa com erro cl
 
 | Coluna | Tipo | Restrições | No Knex |
 | --- | --- | --- | --- |
-| `id` | `BINARY(16)` | PK | `table.specificType('id', 'BINARY(16)').notNullable().primary()` |
+| `id` | `uuid` | PK | `table.uuid('id').notNullable().primary()` |
 | `razao_social` | `VARCHAR(150)` | `NOT NULL` | `table.string('razao_social', 150).notNullable()` |
 | `nome_fantasia` | `VARCHAR(150)` | `NULL` | |
 | `cnpj` | `CHAR(14)` | `NOT NULL`, único (`uk_empresa_cnpj`) | `table.specificType('cnpj', 'CHAR(14)').notNullable().unique({ indexName: 'uk_empresa_cnpj' })` |
@@ -149,8 +149,8 @@ O `down` faz o inverso (`OPERADOR_COMERCIAL` → `USUARIO`; e recusa com erro cl
 | `fuso_horario` | `VARCHAR(50)` | `NOT NULL`, padrão `America/Sao_Paulo` | `.defaultTo('America/Sao_Paulo')` |
 | `moeda` | `CHAR(3)` | `NOT NULL`, padrão `BRL` | |
 | `ativa` | `BOOLEAN` | `NOT NULL`, padrão `TRUE` | |
-| `ativa_unica` | `TINYINT` | Coluna gerada `CASE WHEN ativa THEN 1 END` (`STORED`), com índice **único** `uk_empresa_ativa_unica`: o MySQL aceita vários `NULL`, logo só uma linha pode ter `ativa = TRUE` | O Knex não tem API para coluna gerada: `table.specificType('ativa_unica', 'TINYINT AS (CASE WHEN ativa THEN 1 END) STORED')` + `table.unique(['ativa_unica'], { indexName: 'uk_empresa_ativa_unica' })` (ou o mesmo SQL em `knex.raw`). |
-| `criado_em`, `atualizado_em`, `versao` | conforme RNF-BE-22 | `NOT NULL` | `datetime(..., { precision: 6 })`, `bigInteger('versao').defaultTo(0)` |
+| (índice) | — | Índice **único parcial** `uk_empresa_ativa_unica` sobre `ativa` `WHERE ativa`: só as linhas ativas entram no índice, logo só uma linha pode ter `ativa = TRUE` | `knex.raw('CREATE UNIQUE INDEX uk_empresa_ativa_unica ON empresa (ativa) WHERE ativa')` após o `createTable` (ADR 0002) |
+| `criado_em`, `atualizado_em`, `versao` | conforme RNF-BE-22 | `NOT NULL` | `timestamp(..., { useTz: true, precision: 6 })`, `bigInteger('versao').defaultTo(0)` |
 
 A tabela `empresa` é a única que **não** tem `empresa_id`. Todas as tabelas de negócio criadas depois dela têm (RNF-BE-26).
 
@@ -235,22 +235,22 @@ Implementados na fase de testes (RNF-016). Até lá, os critérios de aceite sã
 
 - **Unitários** (Vitest, sem Express nem banco): validador de CNPJ (válidos, inválidos, sequências repetidas), regras RN-02 e RN-04 com repositório falso, função de empresa ativa, `exigirPerfil`.
 - **HTTP** (Supertest sobre o `app`): matriz de autorização por perfil e formato de erros.
-- **Integração** (Testcontainers MySQL + migrations Knex): unicidade de CNPJ e de empresa ativa (índice da coluna gerada), migration de perfis sobre dados existentes.
+- **Integração** (Testcontainers PostgreSQL + migrations Knex): unicidade de CNPJ e de empresa ativa (índice único parcial), migration de perfis sobre dados existentes.
 - **Arquitetura** (dependency-cruiser): nenhuma feature importa `src/empresa/infra/` ou `src/empresa/domain/`; todas usam a API pública de `src/empresa/index.js`.
 
 ## Pontos de atenção ao revisar código gerado por IA
 
 - `empresa_id` recebido no corpo ou na URL de outros recursos, em vez de resolvido no servidor.
 - Unicidade de "uma empresa ativa" garantida só por `if` na aplicação (condição de corrida): ela DEVE existir também no banco.
-- Editar as migrations do RF-BE-001 em vez de criar uma nova; migration de perfis que faz o `UPDATE` **sem remover antes** o `ck_usuario_perfil` (falha com `ER_CHECK_CONSTRAINT_VIOLATED`) ou que não recria o *check*.
+- Editar as migrations do RF-BE-001 em vez de criar uma nova; migration de perfis que faz o `UPDATE` **sem remover antes** o `ck_usuario_perfil` (falha com SQLSTATE `23514`, `check_violation`) ou que não recria o *check*.
 - Perfis como *strings* soltas espalhadas pelo código em vez da constante `PERFIS`; perfil `USUARIO` esquecido no `enum` do OpenAPI ou no seed.
 - Perfis validados só no frontend, ou `exigirPerfil` ausente em alguma rota de escrita; verificação de perfil dentro do controller em vez de no middleware.
-- `DELETE` físico da empresa, ou erro `500` genérico em vez de `COMPANY_CNPJ_DUPLICATE` quando o banco rejeita a duplicidade (`ER_DUP_ENTRY` não traduzido no repositório).
+- `DELETE` físico da empresa, ou erro `500` genérico em vez de `COMPANY_CNPJ_DUPLICATE` quando o banco rejeita a duplicidade (SQLSTATE `23505` não traduzido no repositório).
 - Validador de CNPJ que aceita sequências repetidas (`00000000000000`) ou ignora os dígitos verificadores; validador duplicado fora de `src/shared/validation/`.
 - Criar empresa de exemplo no *seed* (contraria a RN-08) ou senhas de seed escritas no código.
 - Fuso horário aceito sem validar contra os identificadores IANA.
 - Coluna gerada inventada com uma API inexistente do Knex (ex.: `table.generated(...)`): confira na documentação do Knex instalado e use `specificType`/`raw`.
-- `res.json(row)` com a linha do banco (expõe `id` em `Buffer` e colunas internas como `ativa_unica`).
+- `res.json(row)` com a linha do banco (expõe colunas internas e nomes em `snake_case`).
 
 ## Extensões opcionais (desafios)
 

@@ -36,7 +36,7 @@ O que for **genérico** (validador de documento, paginação, escape do termo de
 | ID | Regra |
 | --- | --- |
 | RN-01 | Aplicam-se aos fornecedores, **sem alteração**, as regras de [RF-BE-003](./RF-BE-003.md#regras-de-negócio) RN-01 (empresa resolvida no servidor), RN-02 (tipo de pessoa e documento validado), RN-04 (nome e contato), RN-07 (inativos fora das seleções por padrão), RN-08 (busca por nome ou documento) e RN-09 (controle de versão), inclusive na forma de implementar. |
-| RN-02 | O documento é **único por empresa**, entre fornecedores ativos e inativos. Duplicidade retorna `409` `SUPPLIER_DOCUMENT_DUPLICATE` (o repositório traduz `ER_DUP_ENTRY` no índice `uk_fornecedor_empresa_documento`). A unicidade vale **por entidade**: o mesmo CNPJ PODE existir como cliente e como fornecedor. |
+| RN-02 | O documento é **único por empresa**, entre fornecedores ativos e inativos. Duplicidade retorna `409` `SUPPLIER_DOCUMENT_DUPLICATE` (o repositório traduz o SQLSTATE `23505` no índice `uk_fornecedor_empresa_documento`). A unicidade vale **por entidade**: o mesmo CNPJ PODE existir como cliente e como fornecedor. |
 | RN-03 | Um fornecedor com **vínculo** (pedido de compra ou conta a pagar) NÃO PODE ser excluído, apenas **inativado** (RNF-097). A tentativa retorna `422` `SUPPLIER_HAS_HISTORY`, com `detail` claro (ex.: "O fornecedor possui pedidos de compra ou contas a pagar vinculados e não pode ser excluído. Inative o fornecedor."). |
 | RN-04 | A verificação de vínculos usa uma lista de verificadores `async ({ fornecedorId, empresaId, trx }) => boolean`, injetada na *factory* do caso de uso de exclusão, nos mesmos moldes de [RF-BE-003 (RN-06)](./RF-BE-003.md#regras-de-negócio): lista vazia nesta fase; compras (serviço Suprimentos, por API com `fetch` e *timeout*, RNF-092) e contas a pagar acrescentam o seu em `app.js`. |
 | RN-05 | Somente `ADMIN` e `OPERADOR_FINANCEIRO` acessam fornecedores; `OPERADOR_COMERCIAL` recebe `403`. |
@@ -148,7 +148,7 @@ Implementados na fase de testes (RNF-016). Até lá, os critérios de aceite sã
 
 - **Unitários** (Vitest): RN-02 a RN-04 com verificador de vínculo falso passado à *factory*.
 - **HTTP** (Supertest sobre o `app`): matriz de perfis (inclusive a inversão em relação a clientes), erros e status.
-- **Integração** (Testcontainers MySQL + migrations Knex): unicidade por empresa, independência entre `cliente` e `fornecedor`, busca e paginação.
+- **Integração** (Testcontainers PostgreSQL + migrations Knex): unicidade por empresa, independência entre `cliente` e `fornecedor`, busca e paginação.
 - **Arquitetura** (dependency-cruiser): `src/fornecedor/` não importa `src/cliente/`.
 
 ## Pontos de atenção ao revisar código gerado por IA
@@ -157,7 +157,7 @@ Implementados na fase de testes (RNF-016). Até lá, os critérios de aceite sã
 - **Copiar e colar** o cliente trocando o nome: reutilize o validador, a paginação, o escape da busca e o tratamento de erros em `src/shared/` em vez de duplicar; mas NÃO una as duas entidades em uma só tabela "parceiro", nem faça `src/fornecedor/` importar arquivos de `src/cliente/`.
 - Perfis copiados de clientes sem inverter a matriz (`exigirPerfil` com `OPERADOR_COMERCIAL` nas rotas de fornecedores).
 - Unicidade do documento verificada entre `cliente` e `fornecedor` (não é a regra).
-- Código de erro de cliente (`CUSTOMER_*`) reaproveitado em fornecedores, ou tradução de `ER_DUP_ENTRY` checando o nome do índice de cliente.
+- Código de erro de cliente (`CUSTOMER_*`) reaproveitado em fornecedores, ou tradução da violação de unicidade (SQLSTATE `23505`) checando o nome do índice de cliente.
 
 ## Extensões opcionais (desafios)
 

@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Aceito |
+| **Status** | Aceito (banco de dados substituído pelo [ADR 0002](./0002-banco-postgresql.md)) |
 | **Data** | 12/11/2026 |
 
 ## Contexto
@@ -14,7 +14,7 @@ O projeto de referência do MeuNegocio360 define o backend em Java 17 com Spring
 - **Runtime:** Node.js 24 LTS (mínimo 20).
 - **Framework HTTP:** Express 5.
 - **Linguagem:** JavaScript com ES Modules, sem TypeScript, igual ao frontend. Contratos documentados por OpenAPI (swagger-jsdoc + swagger-ui-express) e *schemas* Zod.
-- **Acesso a dados:** Knex + mysql2, com migrations e seeds do Knex. Sem ORM e sem sincronização automática de schema.
+- **Acesso a dados:** Knex + mysql2 (desde o [ADR 0002](./0002-banco-postgresql.md): Knex + pg, PostgreSQL 18), com migrations e seeds do Knex. Sem ORM e sem sincronização automática de schema.
 - **Organização:** por funcionalidade (`src/<feature>/{api,application,domain,infra}`), com injeção de dependências por *factory functions*.
 - **Qualidade:** ESLint e Prettier; na fase de testes, Vitest, Supertest e Testcontainers.
 - **Implantação:** imagem Docker `node:24-alpine` no Render, *health check* em `/health`.

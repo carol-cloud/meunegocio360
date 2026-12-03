@@ -49,7 +49,7 @@ Cada serviço tem código, `package.json`, banco de dados e implantação própr
 | API REST *stateless* | Express 5, versionada em `/api/v1`, documentada em OpenAPI (swagger-jsdoc + swagger-ui-express). |
 | Autenticação | JWT de acesso de curta duração e refresh token rotativo em cookie `HttpOnly`, emitidos pelo Núcleo. Detalhes em [RF-BE-001](#rf-be-001--autenticação-de-usuário-login-nodejs). |
 | JavaScript em todo o projeto | Backend e frontend em JavaScript (ES Modules), **sem TypeScript**. Contratos de dados documentados por OpenAPI e *schemas* Zod (usados nas duas pontas). |
-| SQL explícito com Knex | Acesso ao MySQL por *query builder* (Knex + mysql2), com migrations versionadas. Sem ORM com sincronização automática de schema. |
+| SQL explícito com Knex | Acesso ao PostgreSQL por *query builder* (Knex + pg), com migrations versionadas. Sem ORM com sincronização automática de schema. |
 | Estilos com Bootstrap | Toda a interface é construída sobre o Bootstrap 5, com a identidade visual aplicada no tema. Ver [requisitos do frontend](./docs/requisitos-front.md). |
 | Mesma origem para a API | O navegador sempre chama a API por caminho relativo (`/api`): em desenvolvimento, o servidor do Vite repassa a chamada ao backend; em produção, o Netlify faz o repasse ao Render. Assim o cookie de refresh permanece *first-party* com `SameSite=Strict`. |
 | Implantação | Frontend no Netlify e backend no Render (seção [Implantação](#7-implantação)). |
@@ -60,11 +60,11 @@ Decisões novas e relevantes DEVEM ser registradas como ADR em `docs/adr/`. A tr
 
 | Camada | Tecnologia |
 | --- | --- |
-| Backend (cada serviço) | Node.js 24 LTS, Express 5, JavaScript (ES Modules), Knex + mysql2, Zod, jsonwebtoken, bcrypt, helmet, cors, cookie-parser, pino/pino-http, swagger-jsdoc + swagger-ui-express |
+| Backend (cada serviço) | Node.js 24 LTS, Express 5, JavaScript (ES Modules), Knex + pg, Zod, jsonwebtoken, bcrypt, helmet, cors, cookie-parser, pino/pino-http, swagger-jsdoc + swagger-ui-express |
 | Qualidade do backend | ESLint (flat config) e Prettier; na fase de testes, Vitest, Supertest e Testcontainers |
-| Banco de dados | MySQL 8.x, um banco por serviço |
+| Banco de dados | PostgreSQL 18, um banco por serviço ([ADR 0002](./docs/adr/0002-banco-postgresql.md)) |
 | Frontend | React 19, Vite, JavaScript, Bootstrap 5 |
-| Ambiente local | Docker Compose (MySQL) |
+| Ambiente local | Docker Compose (PostgreSQL) |
 | Implantação | Netlify (frontend) e Render (backend, via Docker) |
 | IDE | Visual Studio Code, com extensões de linguagem (ESLint, Prettier) e de assistente de IA |
 
@@ -80,7 +80,7 @@ meunegocio360/
 ├── meunegocio360-suprimentos/    # (futuro) microsserviço Suprimentos
 ├── meunegocio360-js/             # frontend único (React + Vite)
 │   └── .env.example              # variáveis públicas do frontend (VITE_*)
-├── compose.yaml                  # infraestrutura local (MySQL do Núcleo)
+├── compose.yaml                  # infraestrutura local (PostgreSQL do Núcleo)
 ├── .env.example                  # variáveis de ambiente do backend e do compose
 ├── .gitignore                    # ignora .env, node_modules e arquivos locais
 ├── AGENTS.md                     # instruções de contexto para assistentes de IA
@@ -102,7 +102,7 @@ meunegocio360-back/
 │   │   └── index.js              # API pública da feature (o que outras features podem usar)
 │   ├── shared/
 │   │   ├── config/               # leitura e validação das variáveis de ambiente (env.js)
-│   │   ├── db/                   # instância do Knex, helpers de UUID/BINARY(16)
+│   │   ├── db/                   # instância do Knex, helpers de UUID
 │   │   ├── errors/               # AppError e middleware único de erros (problem+json)
 │   │   ├── security/             # autenticação JWT, verificação de Origin, CORS, helmet
 │   │   └── logging/              # logger pino, X-Request-Id e AsyncLocalStorage
@@ -151,7 +151,7 @@ Node.js **24 LTS** (mínimo 20: o Express 5 exige 18 ou superior, e o Node 18 j�
 cp .env.example .env
 cp meunegocio360-js/.env.example meunegocio360-js/.env.local
 
-# 2. Banco de dados do Núcleo (MySQL em contêiner)
+# 2. Banco de dados do Núcleo (PostgreSQL em contêiner)
 docker compose up -d
 
 # 3. Backend (na pasta do serviço)
@@ -173,7 +173,7 @@ A descrição de cada variável está comentada em [`.env.example`](./.env.examp
 
 | Onde | Comando | Para quê |
 | --- | --- | --- |
-| Raiz | `docker compose up -d` / `docker compose down` | Sobe / para o MySQL (mantém os dados). |
+| Raiz | `docker compose up -d` / `docker compose down` | Sobe / para o PostgreSQL (mantém os dados). |
 | Raiz | `docker compose down -v` | Para e **apaga** os dados locais do banco. |
 | `meunegocio360-back` | `npm run dev` | Sobe a API com `node --watch` (recarrega ao salvar). |
 | `meunegocio360-back` | `npm start` | Sobe a API sem recarga (como em produção). |
@@ -257,7 +257,7 @@ git switch -c feat/rf-be-001-login
 ## 7. Implantação
 
 ```
-Navegador ──► Netlify (SPA estática + repasse de /api/*) ──► Render (backend em Docker) ──► MySQL
+Navegador ──► Netlify (SPA estática + repasse de /api/*) ──► Render (backend em Docker) ──► PostgreSQL (Render)
 ```
 
 Para o ambiente próprio do seu fork, crie os serviços abaixo apontando para o **seu fork** e a branch do requisito.
@@ -302,7 +302,7 @@ Em *Environment*, configure as mesmas variáveis do `.env.example`, com estes va
 
 As variáveis do seed de desenvolvimento (`SEED_*`) NÃO são configuradas em produção.
 
-**Banco de dados.** O Render **não oferece MySQL gerenciado** (apenas PostgreSQL e Key Value). Há duas alternativas para manter o MySQL: (1) um *Private Service* com a imagem Docker do MySQL e disco persistente no `/var/lib/mysql`, seguindo o [guia do Render](https://render.com/docs/deploy-mysql); ou (2) um serviço de MySQL gerenciado de um provedor externo, informando os dados nas variáveis `DB_*`. Instâncias gratuitas do Render não possuem disco persistente nem recebem tráfego de rede privada, portanto a opção (1) exige instância paga.
+**Banco de dados.** Crie um **PostgreSQL** gerenciado no próprio Render (versão 18), na mesma região do backend, e informe nas variáveis `DB_*` os dados da conexão interna (*Internal Database URL*: host, porta `5432`, banco, usuário e senha). Rode `npm run migrate` antes de liberar a nova versão. Antes de usar a instância gratuita do PostgreSQL do Render em algo além de demonstração, confira na documentação do Render os limites dela (validade e ausência de backup).
 
 ### 7.2 Frontend no Netlify
 
@@ -389,10 +389,10 @@ O campo `code` é um identificador estável, em `UPPER_SNAKE_CASE`, usado pelo f
 | --- | --- |
 | RNF-BE-20 | Schema evoluído exclusivamente por migrations Knex em `db/migrations`, criadas com `npm run migrate:make -- <descricao>` (nome gerado: `<timestamp>_<descricao>.js`, em ES Modules, exportando `up` e `down`). Migrations aplicadas NUNCA são editadas: correções entram em uma migration nova. |
 | RNF-BE-21 | NADA cria ou altera tabelas fora das migrations: sem `CREATE TABLE` na inicialização da aplicação, sem ferramentas de sincronização automática de schema (como o `sync()` de ORMs). |
-| RNF-BE-22 | Tabelas em `snake_case` e no **singular** (ex.: `usuario`). Toda tabela tem `id` (UUID em `BINARY(16)`), `criado_em`, `atualizado_em` (`DATETIME(6)` em UTC) e `versao` (`BIGINT`, controle otimista). A conversão UUID ↔ `BINARY(16)` fica em um helper de `shared/db` (`uuidParaBinario`, `binarioParaUuid`) ou usa `UUID_TO_BIN()`/`BIN_TO_UUID()` do MySQL, nunca espalhada pelo código. Atualizações com controle otimista usam `UPDATE ... SET versao = versao + 1 WHERE id = ? AND versao = ?`; se nenhuma linha for afetada, o caso de uso responde `409`. A conexão do Knex DEVE usar `timezone: 'Z'` (UTC). |
+| RNF-BE-22 | Tabelas em `snake_case` e no **singular** (ex.: `usuario`). Toda tabela tem `id` (UUID no tipo nativo `uuid`), `criado_em`, `atualizado_em` (`timestamptz(6)`, em UTC) e `versao` (`BIGINT`, controle otimista). A validação e normalização do UUID ficam em um helper de `shared/db` (`uuidParaBinario`, `binarioParaUuid`; nomes mantidos do MySQL, ver ADR 0002), nunca espalhadas pelo código. Atualizações com controle otimista usam `UPDATE ... SET versao = versao + 1 WHERE id = ? AND versao = ?`; se nenhuma linha for afetada, o caso de uso responde `409`. A conexão do Knex DEVE fixar a sessão em UTC (`options: '-c TimeZone=UTC'`). |
 | RNF-BE-23 | Restrições de integridade (`NOT NULL`, `UNIQUE`, chaves estrangeiras, índices em colunas de busca) DEVEM existir no banco (nas migrations), e não apenas na validação Zod. |
 | RNF-BE-24 | Dados de seed apenas para desenvolvimento, em `db/seeds`. Todo arquivo de seed DEVE começar recusando a execução quando `NODE_ENV === 'production'`. Nunca em produção. |
-| RNF-BE-25 | Na fase de testes, testes de repositório e de integração DEVEM usar MySQL real via Testcontainers (`@testcontainers/mysql`), e não SQLite ou outro banco com dialeto diferente. |
+| RNF-BE-25 | Na fase de testes, testes de repositório e de integração DEVEM usar PostgreSQL real via Testcontainers (`@testcontainers/postgresql`), e não SQLite ou outro banco com dialeto diferente. |
 
 ### 8.4 Configuração e ambientes
 
@@ -411,7 +411,7 @@ O campo `code` é um identificador estável, em `UPPER_SNAKE_CASE`, usado pelo f
 | RNF-BE-43 | Um middleware DEVE ler ou gerar `X-Request-Id` (`crypto.randomUUID()`), guardá-lo em `AsyncLocalStorage` e no logger da requisição (`pino-http`, opção `genReqId`), e devolvê-lo no cabeçalho da resposta e no campo `traceId` dos erros. |
 | RNF-BE-44 | Logs estruturados em JSON com `pino`/`pino-http` (em desenvolvimento PODE usar `pino-pretty` como *devDependency*). Proibido `console.log` no código da aplicação. O logger DEVE usar `redact` para `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]` e campos `senha`/`token`. Eventos de segurança (login com sucesso, falha, bloqueio) DEVEM ser registrados **sem** senha, token ou e-mail completo (mascarar: `a***@dominio.com`). |
 | RNF-BE-45 | `npm run lint && npm run format:check` DEVE passar antes de cada PR. A partir da fase de testes, `npm test` (testes, regras de arquitetura e cobertura) também entra nessa verificação. |
-| RNF-BE-46 | Na fase de testes: Vitest; Supertest para a camada HTTP (sobre o `app` exportado por `app.js`, sem subir o servidor); Testcontainers MySQL para persistência e integração; cobertura com `@vitest/coverage-v8`; regras de camadas com `dependency-cruiser`. Dependências externas são substituídas nos testes unitários graças à injeção por *factory* (RNF-BE-03), sem bibliotecas de *mock* de módulos. |
+| RNF-BE-46 | Na fase de testes: Vitest; Supertest para a camada HTTP (sobre o `app` exportado por `app.js`, sem subir o servidor); Testcontainers PostgreSQL para persistência e integração; cobertura com `@vitest/coverage-v8`; regras de camadas com `dependency-cruiser`. Dependências externas são substituídas nos testes unitários graças à injeção por *factory* (RNF-BE-03), sem bibliotecas de *mock* de módulos. |
 
 ---
 
@@ -434,11 +434,11 @@ Como **usuário cadastrado do sistema**, quero **entrar com meu e-mail e minha s
 
 #### Dependências introduzidas
 
-Base já presente no `package.json`: `express`, `mysql2`, `zod`, `cors`, `jsonwebtoken`, `bcrypt`, `dotenv`, `swagger-jsdoc`, `swagger-ui-express`. Este requisito introduz:
+Base já presente no `package.json`: `express`, `mysql2` (substituído por `pg` no ADR 0002), `zod`, `cors`, `jsonwebtoken`, `bcrypt`, `dotenv`, `swagger-jsdoc`, `swagger-ui-express`. Este requisito introduz:
 
 | Dependência | Tipo | Para quê |
 | --- | --- | --- |
-| `knex` | produção | Migrations, seeds e acesso ao MySQL (RNF-BE-20) |
+| `knex` | produção | Migrations, seeds e acesso ao banco (RNF-BE-20) |
 | `cookie-parser` | produção | Leitura do cookie de refresh |
 | `helmet` | produção | Cabeçalhos de segurança (RNF-BE-41) |
 | `pino` e `pino-http` | produção | Logs estruturados e `X-Request-Id` (RNF-BE-43, RNF-BE-44) |
@@ -536,31 +536,31 @@ Migration `<timestamp>_criar_tabela_usuario.js`:
 
 | Coluna | Tipo | Restrições |
 | --- | --- | --- |
-| `id` | `BINARY(16)` (UUID) | PK |
+| `id` | `uuid` | PK |
 | `nome` | `VARCHAR(120)` | `NOT NULL` |
 | `email` | `VARCHAR(160)` | `NOT NULL`, `UNIQUE` |
 | `senha_hash` | `VARCHAR(60)` | `NOT NULL` (BCrypt, formato `$2b$...`, custo ≥ 12) |
 | `perfil` | `VARCHAR(20)` | `NOT NULL` (`ADMIN`, `OPERADOR_COMERCIAL`, `OPERADOR_FINANCEIRO`; o antigo `USUARIO` foi migrado para `OPERADOR_COMERCIAL` no RF-BE-002) |
 | `ativo` | `BOOLEAN` | `NOT NULL`, padrão `TRUE` |
 | `tentativas_falhas` | `INT` | `NOT NULL`, padrão `0` |
-| `bloqueado_ate` | `DATETIME(6)` | nulo (UTC) |
-| `ultimo_login_em` | `DATETIME(6)` | nulo (UTC) |
-| `criado_em`, `atualizado_em` | `DATETIME(6)` | `NOT NULL` (UTC) |
+| `bloqueado_ate` | `timestamptz(6)` | nulo (UTC) |
+| `ultimo_login_em` | `timestamptz(6)` | nulo (UTC) |
+| `criado_em`, `atualizado_em` | `timestamptz(6)` | `NOT NULL` (UTC) |
 | `versao` | `BIGINT` | `NOT NULL`, padrão `0` (controle otimista) |
 
 Migration `<timestamp>_criar_tabela_refresh_token.js`:
 
 | Coluna | Tipo | Restrições |
 | --- | --- | --- |
-| `id` | `BINARY(16)` (UUID) | PK |
-| `usuario_id` | `BINARY(16)` | `NOT NULL`, FK para `usuario`, indexada |
-| `familia_id` | `BINARY(16)` | `NOT NULL`, indexada |
+| `id` | `uuid` | PK |
+| `usuario_id` | `uuid` | `NOT NULL`, FK para `usuario`, indexada |
+| `familia_id` | `uuid` | `NOT NULL`, indexada |
 | `token_hash` | `CHAR(64)` | `NOT NULL`, `UNIQUE` (SHA-256 em hexadecimal) |
-| `expira_em` | `DATETIME(6)` | `NOT NULL` (UTC) |
-| `revogado_em` | `DATETIME(6)` | nulo (UTC) |
-| `criado_em` | `DATETIME(6)` | `NOT NULL` (UTC) |
+| `expira_em` | `timestamptz(6)` | `NOT NULL` (UTC) |
+| `revogado_em` | `timestamptz(6)` | nulo (UTC) |
+| `criado_em` | `timestamptz(6)` | `NOT NULL` (UTC) |
 
-No Knex, `BINARY(16)` é declarado com `table.binary('id', 16)` e `DATETIME(6)` com `table.datetime('criado_em', { precision: 6 })`.
+No Knex, `uuid` é declarado com `table.uuid('id')` e `timestamptz(6)` com `table.timestamp('criado_em', { useTz: true, precision: 6 })` (ADR 0002).
 
 Tokens expirados ou revogados há mais de 30 dias DEVEM ser removidos por uma rotina periódica: um job em `auth/infra` iniciado por `server.js` com `setInterval(limpar, intervalo).unref()` (o `unref()` não impede o processo de encerrar). Não registrar IP nem *user-agent*.
 
@@ -654,7 +654,7 @@ Implementados na fase de testes. Até lá, os critérios de aceite são verifica
 
 - **Unitários** (Vitest, sem Express nem banco): casos de uso de login, refresh e logout (sucesso, senha errada, usuário inexistente, inativo, bloqueio e desbloqueio por tempo, rotação, expiração, reuso e revogação de família), com repositórios falsos e `clock` controlado; emissão e validação do JWT (expirado, adulterado, `alg` errado, `alg: none`).
 - **HTTP** (Supertest sobre o `app`): contrato de todos os endpoints, atributos do cookie, formato `problem+json`, cabeçalhos `Retry-After`, `WWW-Authenticate` e `X-Request-Id`, verificação de `Origin`.
-- **Integração** (Testcontainers MySQL + migrations Knex): migrations aplicam-se do zero, unicidade de e-mail e de `token_hash`, fluxo completo login → `me` → refresh → logout, reuso de token.
+- **Integração** (Testcontainers PostgreSQL + migrations Knex): migrations aplicam-se do zero, unicidade de e-mail e de `token_hash`, fluxo completo login → `me` → refresh → logout, reuso de token.
 - **Segurança:** mesma resposta (corpo e status) para e-mail inexistente e senha incorreta; endpoint arbitrário sem token retorna 401; o refresh token nunca é gravado em claro no banco nem aparece em logs.
 - **Concorrência:** duas renovações simultâneas (`Promise.all`) com o mesmo refresh token não podem produzir dois tokens válidos.
 - **Arquitetura:** regras de camadas da feature `auth` com `dependency-cruiser`.
@@ -788,13 +788,11 @@ LOG_LEVEL=info
 
 # Banco de dados do Núcleo (usado pelo compose.yaml e pela aplicação)
 DB_HOST=127.0.0.1
-DB_PORT=3306
+DB_PORT=5432
 DB_NAME=meunegocio360_core
 DB_USER=meunegocio360
-# OBRIGATÓRIO: senha do usuário da aplicação
+# OBRIGATÓRIO: senha do usuário da aplicação (também cria o usuário no contêiner PostgreSQL local)
 DB_PASSWORD=
-# OBRIGATÓRIO: senha do root do MySQL (somente para o contêiner local)
-MYSQL_ROOT_PASSWORD=
 
 # Segurança (RF-BE-001)
 # OBRIGATÓRIO: segredo do JWT, mínimo de 32 bytes. Gere com: openssl rand -base64 48
@@ -816,4 +814,4 @@ SEED_USUARIO_SENHA=
 SEED_FINANCEIRO_SENHA=
 ```
 
-O `compose.yaml` do MySQL é o mesmo da versão Java, trocando `CORE_DB_NAME` por `DB_NAME` e `CORE_DB_PORT` por `DB_PORT`. No `.gitignore`, `target/` sai e ficam `node_modules/`, `dist/`, `.env` e `.env.*` (com `!.env.example`).
+O `compose.yaml` sobe o PostgreSQL 18 (`postgres:18`) a partir de `DB_NAME`, `DB_USER`, `DB_PASSWORD` e `DB_PORT` (ADR 0002). No `.gitignore`, `target/` sai e ficam `node_modules/`, `dist/`, `.env` e `.env.*` (com `!.env.example`).

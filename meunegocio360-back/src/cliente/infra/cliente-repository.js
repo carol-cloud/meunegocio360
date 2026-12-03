@@ -47,10 +47,12 @@ function paraLinha(dados) {
 
 // RNF-BE-15: a violação de unicidade vira AppError, identificada pelo nome da restrição.
 // A mensagem do driver nunca é repassada ao cliente.
+const PG_VIOLACAO_DE_UNICIDADE = '23505'; // SQLSTATE unique_violation
+
 function traduzirErro(erro) {
   if (
-    erro?.code === 'ER_DUP_ENTRY' &&
-    String(erro.sqlMessage ?? '').includes('uk_cliente_empresa_documento')
+    erro?.code === PG_VIOLACAO_DE_UNICIDADE &&
+    erro.constraint === 'uk_cliente_empresa_documento'
   ) {
     return erroDocumentoDuplicado();
   }

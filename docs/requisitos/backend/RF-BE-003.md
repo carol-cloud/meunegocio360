@@ -34,7 +34,7 @@ Se ainda não existirem, o *schema* Zod de paginação (`page`, `size`, `sort`) 
 | `src/cliente/api/` | `routes.js` (`exigirPerfil(PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL)` em todas as rotas, anotações `@openapi`), `controller.js`, `schemas.js` (Zod), `mappers.js` (`toClienteResponse`). |
 | `src/cliente/application/` | Casos de uso (listar, consultar, cadastrar, editar, alterar situação, excluir) e `erros.js`. |
 | `src/cliente/domain/` | Regras puras (compatibilidade `tipoPessoa` × documento, RN-05). |
-| `src/cliente/infra/cliente-repository.js` | Knex, sempre filtrando por `empresa_id`; tradução de `ER_DUP_ENTRY` (RNF-BE-15). |
+| `src/cliente/infra/cliente-repository.js` | Knex, sempre filtrando por `empresa_id`; tradução da violação de unicidade (SQLSTATE `23505`) (RNF-BE-15). |
 | `src/cliente/index.js` | `criarModuloCliente({ knex, clock, obterEmpresaAtivaId, verificadoresDeVinculo })`. |
 | `src/app.js` | Compõe o módulo, injetando `obterEmpresaAtivaId` do módulo `empresa` e `verificadoresDeVinculo: []`. |
 
@@ -115,10 +115,10 @@ Migration Knex `<timestamp>_criar_tabela_cliente.js` (RNF-BE-20; nomes de restri
 
 | Coluna | Tipo | Restrições | No Knex |
 | --- | --- | --- | --- |
-| `id` | `BINARY(16)` | PK | `table.specificType('id', 'BINARY(16)').notNullable().primary()` |
-| `empresa_id` | `BINARY(16)` | `NOT NULL`, FK para `empresa` (`fk_cliente_empresa`) | `table.specificType('empresa_id', 'BINARY(16)').notNullable()` + `table.foreign('empresa_id', 'fk_cliente_empresa').references('id').inTable('empresa')` |
+| `id` | `uuid` | PK | `table.uuid('id').notNullable().primary()` |
+| `empresa_id` | `uuid` | `NOT NULL`, FK para `empresa` (`fk_cliente_empresa`) | `table.uuid('empresa_id').notNullable()` + `table.foreign('empresa_id', 'fk_cliente_empresa').references('id').inTable('empresa')` |
 | `tipo_pessoa` | `VARCHAR(10)` | `NOT NULL` (`FISICA`, `JURIDICA`) | `.checkIn(['FISICA', 'JURIDICA'], 'ck_cliente_tipo_pessoa')` |
-| `nome` | `VARCHAR(150)` | `NOT NULL`, *collation* `utf8mb4_0900_ai_ci` | `table.string('nome', 150).notNullable().collate('utf8mb4_0900_ai_ci')` |
+| `nome` | `VARCHAR(150)` | `NOT NULL`, *collation* `sem_acento` | `table.specificType('nome', 'VARCHAR(150) COLLATE sem_acento').notNullable()` (a *collation* é criada nesta migration; o Knex ignora `.collate()` no PostgreSQL) |
 | `documento` | `VARCHAR(14)` | `NOT NULL` | |
 | `email` | `VARCHAR(160)` | `NULL` | |
 | `telefone` | `VARCHAR(11)` | `NULL` | |
@@ -214,13 +214,13 @@ Implementados na fase de testes (RNF-016). Até lá, os critérios de aceite sã
 
 - **Unitários** (Vitest): validação por `tipoPessoa`, normalização de documento, `ehCpfValido`, RN-05 e RN-06 com um verificador de vínculo **falso** passado à *factory* (cobre o cenário de histórico enquanto não há vendas).
 - **HTTP** (Supertest sobre o `app`): matriz de perfis, formato dos erros e códigos de status.
-- **Integração** (Testcontainers MySQL + migrations Knex): unicidade por empresa, busca sem distinção de acento/caixa e paginação.
+- **Integração** (Testcontainers PostgreSQL + migrations Knex): unicidade por empresa, busca sem distinção de acento/caixa e paginação.
 - **Arquitetura** (dependency-cruiser): a feature `cliente` não depende de outras features, exceto da API pública de `src/empresa/index.js` (recebida por injeção).
 
 ## Pontos de atenção ao revisar código gerado por IA
 
 - `res.json(row)` ou `SELECT *` devolvido sem mapeador (expõe `empresa_id` e `id` em `Buffer`); `empresa_id` recebido do cliente; consulta ou `UPDATE`/`DELETE` sem filtro por `empresa_id` (vazamento entre empresas).
-- Unicidade verificada só com "consultar e depois inserir" (corrida) sem a restrição no banco; `ER_DUP_ENTRY` chegando ao cliente como `500`.
+- Unicidade verificada só com "consultar e depois inserir" (corrida) sem a restrição no banco; violação de unicidade (SQLSTATE `23505`) chegando ao cliente como `500`.
 - Busca com `LIKE` montado por concatenação de texto (``knex.raw(`... '%${q}%'`)``, injeção de SQL), sem escapar `%`/`_`, ou sem normalizar a máscara do documento.
 - `DELETE` apagando sem consultar os verificadores, ou apagando em cascata; ou o bloqueio implementado com uma consulta direta às tabelas de vendas a partir de `src/cliente/`, acoplando as *features* (RNF-BE-05) e, no caso de OS, quebrando o banco por serviço (RNF-090).
 - Ponto de extensão implementado como `import` direto dos verificadores dentro da feature `cliente` (exige alterar o código a cada novo vínculo), em vez de lista injetada pelo `app.js`.
