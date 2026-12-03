@@ -212,12 +212,6 @@ export default function AppLayout() {
 
               {/* Tela estreita: bloco da conta no painel, sem dropdown aninhado. */}
               <div className="d-lg-none d-flex flex-column gap-1 pt-2 pb-3 border-top border-dark">
-                {nomeExibicao && (
-                  <span className="fw-semibold text-break">
-                    <span className="visually-hidden">Empresa: </span>
-                    {nomeExibicao}
-                  </span>
-                )}
                 {usuario && (
                   <span className="text-break">
                     <span className="visually-hidden">Usuário: </span>
