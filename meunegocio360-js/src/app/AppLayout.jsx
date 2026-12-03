@@ -198,12 +198,9 @@ export default function AppLayout() {
                     </Dropdown.Toggle>
                     <Dropdown.Menu className="mn-menu-conta">
                       <Dropdown.ItemText className="fw-semibold text-break">
-                        {usuario.nome}
+                        Nome: {usuario.nome}
                       </Dropdown.ItemText>
-                      {rotuloPerfil && <Dropdown.ItemText>{rotuloPerfil}</Dropdown.ItemText>}
-                      {nomeExibicao && (
-                        <Dropdown.ItemText className="text-break">{nomeExibicao}</Dropdown.ItemText>
-                      )}
+                      {rotuloPerfil && <Dropdown.ItemText>Perfil: {rotuloPerfil}</Dropdown.ItemText>}
                       <Dropdown.Divider />
                       <Dropdown.Item as="button" onClick={sair} disabled={logout.isPending}>
                         {logout.isPending ? 'Saindo…' : 'Sair'}
