@@ -278,27 +278,14 @@ A versão do Node vem do campo `engines.node` do `package.json`. O Render inform
 
 **Migrations em produção.** Em instâncias pagas, configure o *Pre-Deploy Command* `npm run migrate`. Em instâncias gratuitas (sem *pre-deploy*), use o *Start Command* `npm run migrate && npm start`. As migrations são idempotentes: as já aplicadas são ignoradas.
 
-**Alternativa: Docker.** Se preferir uma imagem idêntica em qualquer ambiente, crie `meunegocio360-back/Dockerfile`:
+**Alternativa: Docker.** Para ter a mesma imagem em qualquer ambiente, use o [`meunegocio360-back/Dockerfile`](./meunegocio360-back/Dockerfile). Ele tem dois estágios:
 
-```dockerfile
-FROM node:24-alpine AS deps
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+- o primeiro instala só as dependências de produção (`npm ci --omit=dev`);
+- o segundo copia apenas `node_modules`, `package.json`, `knexfile.js`, `db/` e `src/`.
 
-FROM node:24-alpine
-ENV NODE_ENV=production
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json knexfile.js ./
-COPY db db
-COPY src src
-USER node
-EXPOSE 8080
-CMD ["node", "src/server.js"]
-```
+A imagem roda como o usuário `node` (sem root) e já traz `NODE_ENV=production`. O `CMD` aplica as migrations pendentes (`knex migrate:latest`) e depois sobe a API com `exec`, na porta informada pelo Render em `PORT`. Por isso, não é preciso configurar o *Pre-Deploy Command*, inclusive na instância gratuita. O [`.dockerignore`](./meunegocio360-back/.dockerignore) impede que `node_modules`, `.env*` e logs locais entrem na imagem.
 
-Crie também `meunegocio360-back/.dockerignore` com `node_modules`, `.env*` e `*.log`, para que nada local entre na imagem. No Web Service, use *Language* `Docker` (os campos *Build Command* e *Start Command* deixam de valer). Em instâncias gratuitas, troque o `CMD` por `["sh", "-c", "npx knex migrate:latest && node src/server.js"]` para aplicar as migrations.
+No Web Service, use *Language* `Docker`, *Root Directory* `meunegocio360-back` e *Health Check Path* `/health`. Os campos *Build Command* e *Start Command* deixam de valer. Para testar localmente: `docker build -t meunegocio360-back meunegocio360-back`.
 
 Em *Environment*, configure as mesmas variáveis do `.env.example`, com estes valores específicos de produção:
 
