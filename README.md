@@ -65,7 +65,7 @@ Decisões novas e relevantes DEVEM ser registradas como ADR em `docs/adr/`. A tr
 | Banco de dados | PostgreSQL 18, um banco por serviço ([ADR 0002](./docs/adr/0002-banco-postgresql.md)) |
 | Frontend | React 19, Vite, JavaScript, Bootstrap 5 |
 | Ambiente local | Docker Compose (PostgreSQL) |
-| Implantação | Netlify (frontend) e Render (backend, via Docker) |
+| Implantação | Netlify (frontend) e Render (backend, runtime Node) |
 | IDE | Visual Studio Code, com extensões de linguagem (ESLint, Prettier) e de assistente de IA |
 
 As versões de cada biblioteca são as do `package.json` de cada pasta. Bibliotecas adicionais são introduzidas por cada requisito que as exige, nunca antecipadamente.
@@ -114,7 +114,6 @@ meunegocio360-back/
 ├── knexfile.js                   # configuração do Knex (lê shared/config/env.js)
 ├── eslint.config.js
 ├── .prettierrc
-├── Dockerfile
 └── package.json
 ```
 
@@ -177,6 +176,7 @@ A descrição de cada variável está comentada em [`.env.example`](./.env.examp
 | Raiz | `docker compose down -v` | Para e **apaga** os dados locais do banco. |
 | `meunegocio360-back` | `npm run dev` | Sobe a API com `node --watch` (recarrega ao salvar). |
 | `meunegocio360-back` | `npm start` | Sobe a API sem recarga (como em produção). |
+| `meunegocio360-back` | `npm run build` | Instala só as dependências de produção (`npm ci --omit=dev`); é o *Build Command* do Render. |
 | `meunegocio360-back` | `npm run migrate` / `npm run migrate:rollback` | Aplica / desfaz o último lote de migrations. |
 | `meunegocio360-back` | `npm run migrate:make -- <descricao>` | Cria uma migration nova em `db/migrations`. |
 | `meunegocio360-back` | `npm run seed` | Carrega os dados de desenvolvimento (recusa rodar em produção). |
@@ -194,7 +194,7 @@ O foco do projeto é o desenvolvimento de software. Os conceitos de DevOps usado
 
 | Conceito | Onde aparece |
 | --- | --- |
-| Contêineres | `compose.yaml` (banco local) e `Dockerfile` do backend. |
+| Contêineres | `compose.yaml` (banco local) e, opcionalmente, `Dockerfile` do backend (seção 7.1). |
 | Configuração por variáveis de ambiente (*12-factor*) | `.env.example` e painéis do Netlify e do Render. |
 | Entrega contínua | Netlify e Render publicam automaticamente a cada *push* na branch configurada. |
 | *Health check* e *rollback* | `/health` verificado pelo Render; retorno a um deploy anterior pelos painéis. |
@@ -257,14 +257,28 @@ git switch -c feat/rf-be-001-login
 ## 7. Implantação
 
 ```
-Navegador ──► Netlify (SPA estática + repasse de /api/*) ──► Render (backend em Docker) ──► PostgreSQL (Render)
+Navegador ──► Netlify (SPA estática + repasse de /api/*) ──► Render (backend em Node) ──► PostgreSQL (Render)
 ```
 
 Para o ambiente próprio do seu fork, crie os serviços abaixo apontando para o **seu fork** e a branch do requisito.
 
 ### 7.1 Backend no Render
 
-O Render tem *runtime* Node nativo, mas o backend é implantado como **Docker** para que a imagem seja a mesma em qualquer ambiente e independa de arquivos fora da pasta do serviço. Crie o arquivo `meunegocio360-back/Dockerfile`:
+O backend é JavaScript puro (ES Modules) e roda direto de `src/`: não há transpilação nem *bundle*. Por isso, no Render, o *build* apenas instala as dependências de produção. No painel do Render, crie um **Web Service** com:
+
+| Campo | Valor |
+| --- | --- |
+| *Language* | `Node` |
+| *Root Directory* | `meunegocio360-back` |
+| *Build Command* | `npm run build` (executa `npm ci --omit=dev`: instala exatamente o `package-lock.json`, sem ESLint, Prettier e pino-pretty) |
+| *Start Command* | `npm start` |
+| *Health Check Path* | `/health` |
+
+A versão do Node vem do campo `engines.node` do `package.json`. O Render informa a porta pela variável `PORT` (a aplicação deve usá-la, RNF-BE-31).
+
+**Migrations em produção.** Em instâncias pagas, configure o *Pre-Deploy Command* `npm run migrate`. Em instâncias gratuitas (sem *pre-deploy*), use o *Start Command* `npm run migrate && npm start`. As migrations são idempotentes: as já aplicadas são ignoradas.
+
+**Alternativa: Docker.** Se preferir uma imagem idêntica em qualquer ambiente, crie `meunegocio360-back/Dockerfile`:
 
 ```dockerfile
 FROM node:24-alpine AS deps
@@ -284,11 +298,7 @@ EXPOSE 8080
 CMD ["node", "src/server.js"]
 ```
 
-Crie também `meunegocio360-back/.dockerignore` com `node_modules`, `.env*` e `*.log`, para que nada local entre na imagem.
-
-No painel do Render, crie um **Web Service** com *Language* `Docker`, *Root Directory* `meunegocio360-back` e *Health Check Path* `/health`. O Render informa a porta pela variável `PORT` (a aplicação deve usá-la, RNF-BE-31).
-
-**Migrations em produção.** Em instâncias pagas, configure o *Pre-Deploy Command* `npm run migrate`. Em instâncias gratuitas (sem *pre-deploy*), troque o `CMD` por `["sh", "-c", "npx knex migrate:latest && node src/server.js"]`. As migrations são idempotentes: as já aplicadas são ignoradas.
+Crie também `meunegocio360-back/.dockerignore` com `node_modules`, `.env*` e `*.log`, para que nada local entre na imagem. No Web Service, use *Language* `Docker` (os campos *Build Command* e *Start Command* deixam de valer). Em instâncias gratuitas, troque o `CMD` por `["sh", "-c", "npx knex migrate:latest && node src/server.js"]` para aplicar as migrations.
 
 Em *Environment*, configure as mesmas variáveis do `.env.example`, com estes valores específicos de produção:
 
@@ -758,6 +768,7 @@ npm install -D eslint @eslint/js globals prettier eslint-config-prettier pino-pr
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "build": "npm ci --omit=dev",
     "migrate": "knex migrate:latest",
     "migrate:rollback": "knex migrate:rollback",
     "migrate:make": "knex migrate:make",
