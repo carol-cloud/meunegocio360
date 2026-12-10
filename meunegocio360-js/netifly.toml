@@ -1,0 +1,27 @@
+# Netlify publica apenas o frontend (SPA Vite/React em meunegocio360-js).
+# O backend (meunegocio360-core) e implantado no Render — ver README, secao 7.
+# Este arquivo fica DENTRO de meunegocio360-js: no painel do Netlify, Base directory = meunegocio360-js.
+[build]
+  # Instala as dependencias pelo package-lock.json antes do build, para que o
+  # binario do Vite exista mesmo quando nao ha etapa de instalacao automatica.
+  command = "npm ci && npm run build"
+  # Relativo ao Base directory: meunegocio360-js/dist
+  publish = "dist"
+
+[build.environment]
+  # package.json exige Node >= 22.22.0 (Vite 8 exige ^20.19 || >= 22.12)
+  NODE_VERSION = "24"
+
+# Repasse da API para o backend no Render: o navegador continua falando com a mesma
+# origem (o cookie de refresh e first-party, SameSite=Strict).
+[[redirects]]
+  from = "/api/*"
+  to = "https://meunegocio360-g33w.onrender.com"
+  status = 200
+  force = true
+
+# Fallback da SPA (rotas do React Router); precisa vir depois da regra da API.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
