@@ -1,0 +1,19 @@
+{
+    "sqltools.connections": [
+        {
+            "pgOptions": {
+                "ssl": {
+                    "rejectUnauthorized": true
+                }
+            },
+            "ssh": "Disabled",
+            "previewLimit": 50,
+            "server": "dpg-dc8umpc0916s738fod40-a.oregon-postgres.render.com",
+            "driver": "PostgreSQL",
+            "username": "meunegocio",
+            "database": "meunegocio_data",
+            "name": "meunegocio",
+            "connectString": "postgresql://meunegocio:QaFMzBapPCcrFnw1RUbNpEImWiwNukVt@dpg-dc8umpc0916s738fod40-a.oregon-postgres.render.com/meunegocio_data"
+        }
+    ]
+}

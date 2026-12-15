@@ -6,7 +6,7 @@
 | **Atualizado em** | 19/11/2026 |
 | **Projeto** | `meunegocio360-back` (e futuros serviços `meunegocio360-*`) |
 | **Herda de** | [`GERAIS.md`](../GERAIS.md) (todos os RNF se aplicam; aqui só há o que é específico do backend) |
-| **Requisitos funcionais** | [`RF-BE-001.md`](./RF-BE-001.md) a [`RF-BE-005.md`](./RF-BE-005.md) (índice em [`GERAIS.md`](../GERAIS.md#2-requisitos-funcionais)) |
+| **Requisitos funcionais** | [`RF-BE-001.md`](./RF-BE-001.md) a [`RF-BE-011.md`](./RF-BE-011.md) (índice em [`GERAIS.md`](../GERAIS.md#2-requisitos-funcionais)) |
 | **Stack** | Node.js (mínimo 20), JavaScript com ES Modules (sem TypeScript), Express 5, Knex + pg (PostgreSQL 18), Zod, conforme o [ADR 0001](../../adr/0001-backend-em-nodejs.md) e o [ADR 0002](../../adr/0002-banco-postgresql.md) |
 
 As palavras **DEVE**, **NÃO DEVE**, **DEVERIA** e **PODE** seguem a RFC 2119. Os IDs (`RNF-BE-xx`) são os mesmos da versão original, para manter a rastreabilidade em commits e PRs.
