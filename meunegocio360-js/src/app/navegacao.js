@@ -2,7 +2,7 @@ import { PERFIS, TODOS_OS_PERFIS } from '../shared/lib/perfis.js';
 
 // Configuração central do menu (RF-FE-006, "Menu por perfil"; RNF-FE-16), na ordem de exibição.
 // Cada RF de módulo acrescenta o seu item aqui quando for entregue (Fornecedores: RF-FE-004;
-// Catálogo: RF-FE-005).
+// Catálogo: RF-FE-005; Vendas: RF-FE-007).
 export const ITENS_MENU = Object.freeze([
   { rotulo: 'Início', para: '/', perfis: TODOS_OS_PERFIS, exato: true },
   { rotulo: 'Clientes', para: '/clientes', perfis: [PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL] },
@@ -12,6 +12,7 @@ export const ITENS_MENU = Object.freeze([
     perfis: [PERFIS.ADMIN, PERFIS.OPERADOR_FINANCEIRO],
   },
   { rotulo: 'Catálogo', para: '/catalogo', perfis: [PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL] },
+  { rotulo: 'Vendas', para: '/vendas', perfis: [PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL] },
   { rotulo: 'Empresa', para: '/empresa', perfis: TODOS_OS_PERFIS },
 ]);
 

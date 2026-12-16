@@ -15,6 +15,7 @@ const MINIMO_CARACTERES = 2;
 // - textos: { nenhum, um, varios } (ex.: 'Nenhum cliente encontrado', 'cliente encontrado', ...).
 // - renderOpcao(opcao): conteúdo de cada sugestão (padrão: nome e documento formatado).
 // - paraValor(opcao): objeto entregue ao onChange (padrão: { id, nome, documento }).
+// - erro: mensagem de validação, ligada ao campo (RNF-FE-21); ref: o campo, para receber o foco.
 // onChange recebe paraValor(opcao) ou null quando o texto selecionado é apagado/alterado.
 const opcaoDePessoa = (opcao) => (
   <>
@@ -27,7 +28,9 @@ const valorDePessoa = (opcao) => ({ id: opcao.id, nome: opcao.nome, documento: o
 export default function BuscaCombobox({
   value = null,
   onChange,
+  ref,
   invalid = false,
+  erro,
   disabled = false,
   label,
   consultaOpcoes,
@@ -121,6 +124,7 @@ export default function BuscaCombobox({
     <Form.Group className="mb-3 position-relative" controlId={`${id}-campo`}>
       <Form.Label>{label}</Form.Label>
       <Form.Control
+        ref={ref}
         type="text"
         role="combobox"
         autoComplete="off"
@@ -129,7 +133,7 @@ export default function BuscaCombobox({
         aria-expanded={listaVisivel}
         aria-controls={idLista}
         aria-activedescendant={listaVisivel && ativo >= 0 ? idOpcao(ativo) : undefined}
-        aria-describedby={`${id}-status`}
+        aria-describedby={erro ? `${id}-erro ${id}-status` : `${id}-status`}
         aria-invalid={invalid}
         isInvalid={invalid}
         disabled={disabled}
@@ -138,6 +142,12 @@ export default function BuscaCombobox({
         onKeyDown={teclar}
         onBlur={() => setAberto(false)}
       />
+
+      {erro && (
+        <Form.Control.Feedback type="invalid" id={`${id}-erro`}>
+          {erro}
+        </Form.Control.Feedback>
+      )}
 
       <ul
         id={idLista}

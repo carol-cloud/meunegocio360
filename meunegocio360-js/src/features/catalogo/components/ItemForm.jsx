@@ -5,8 +5,9 @@ import Form from 'react-bootstrap/Form';
 import Spinner from 'react-bootstrap/Spinner';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link } from 'react-router';
-import { decimalDeMoeda, formatarMoeda, mascararMoeda } from '../../../shared/lib/moeda.js';
+import { formatarMoeda } from '../../../shared/lib/moeda.js';
 import ErrorAlert from '../../../shared/ui/ErrorAlert.jsx';
+import MoedaInput from '../../../shared/ui/MoedaInput.jsx';
 import { useCategoriasAtivas } from '../hooks/useCategorias.js';
 import { CAMPOS_ITEM, itemSchema, ROTULOS_TIPO, TIPOS_ITEM, UNIDADE_PADRAO } from '../schemas.js';
 
@@ -183,13 +184,6 @@ export default function ItemForm({
     };
   };
 
-  // Ao sair do campo, um preço válido é normalizado: "1.234,5" → "1.234,50".
-  const normalizarPreco = (field) => () => {
-    const { decimal } = decimalDeMoeda(field.value);
-    if (decimal) field.onChange(formatarMoeda(decimal));
-    field.onBlur();
-  };
-
   return (
     <Form noValidate onSubmit={enviar}>
       {erro && (
@@ -331,18 +325,7 @@ export default function ItemForm({
             <Controller
               name="preco"
               control={control}
-              render={({ field }) => (
-                <Form.Control
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder="0,00"
-                  {...propsDeErro('preco')}
-                  {...field}
-                  onChange={(evento) => field.onChange(mascararMoeda(evento.target.value))}
-                  onBlur={normalizarPreco(field)}
-                />
-              )}
+              render={({ field }) => <MoedaInput {...propsDeErro('preco')} {...field} />}
             />
           </Campo>
         </div>

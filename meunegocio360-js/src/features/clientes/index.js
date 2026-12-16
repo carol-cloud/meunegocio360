@@ -4,6 +4,7 @@ import { lazy } from 'react';
 // e nunca recriam a busca.
 export { default as ClienteSelect } from './components/ClienteSelect.jsx';
 export { useBuscaClientes } from './hooks/useBuscaClientes.js';
+export { useCliente } from './hooks/useCliente.js';
 
 // Páginas carregadas sob demanda (RNF-FE-05).
 export const ClientesPage = lazy(() => import('./pages/ClientesPage.jsx'));
