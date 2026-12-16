@@ -3,14 +3,14 @@
 // não haver erro de arredondamento.
 
 // Parte inteira com até 10 dígitos e até 2 casas: máximo 9.999.999.999,99 (RF-BE-005, RN-03).
-const MAX_DIGITOS_INTEIROS = 10;
 const MAX_CASAS = 2;
+const FORMATO_MOEDA = Object.freeze({ digitosInteiros: 10, casas: MAX_CASAS });
 
-function agruparMilhares(inteiro) {
+export function agruparMilhares(inteiro) {
   return inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-function semZerosAEsquerda(inteiro) {
+export function semZerosAEsquerda(inteiro) {
   return inteiro.replace(/^0+(?=\d)/, '');
 }
 
@@ -27,6 +27,11 @@ export function mascararMoeda(texto) {
 // Devolve { decimal } quando válido, ou { erro } com 'VAZIO' | 'NEGATIVO' | 'FORMATO' |
 // 'CASAS' | 'MAXIMO'.
 export function decimalDeMoeda(texto) {
+  return lerDecimal(texto, FORMATO_MOEDA);
+}
+
+// Leitura comum a moeda e quantidade (money.js), com limite de dígitos inteiros e de casas.
+export function lerDecimal(texto, { digitosInteiros, casas }) {
   const valor = String(texto ?? '')
     .replace(/R\$/g, '')
     .replace(/\s/g, '');
@@ -34,16 +39,16 @@ export function decimalDeMoeda(texto) {
   if (valor.startsWith('-')) return { erro: 'NEGATIVO' };
   if (!/^[\d.]*(,\d*)?$/.test(valor) || !/\d/.test(valor)) return { erro: 'FORMATO' };
 
-  const [inteiroComPontos, centavos = ''] = valor.split(',');
+  const [inteiroComPontos, fracao = ''] = valor.split(',');
   // Pontos são separadores de milhar: precisam formar grupos de 3 dígitos.
   if (inteiroComPontos.includes('.') && !/^\d{1,3}(\.\d{3})+$/.test(inteiroComPontos)) {
     return { erro: 'FORMATO' };
   }
-  if (centavos.length > MAX_CASAS) return { erro: 'CASAS' };
+  if (fracao.length > casas) return { erro: 'CASAS' };
 
   const inteiro = semZerosAEsquerda(inteiroComPontos.replace(/\./g, '') || '0');
-  if (inteiro.length > MAX_DIGITOS_INTEIROS) return { erro: 'MAXIMO' };
-  return { decimal: `${inteiro}.${centavos.padEnd(MAX_CASAS, '0')}` };
+  if (inteiro.length > digitosInteiros) return { erro: 'MAXIMO' };
+  return { decimal: `${inteiro}.${fracao.padEnd(casas, '0')}` };
 }
 
 // "1234.5" → "1.234,50"; valores ausentes viram ''.

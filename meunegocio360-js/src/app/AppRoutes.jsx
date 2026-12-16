@@ -24,6 +24,7 @@ import {
   FornecedoresPage,
 } from '../features/fornecedores/index.js';
 import { CadastroEmpresaPage, EmpresaPage, RequireEmpresa } from '../features/empresa/index.js';
+import { VendaPage, VendasPage } from '../features/vendas/index.js';
 import { PERFIS } from '../shared/lib/perfis.js';
 import PageLoader from '../shared/ui/PageLoader.jsx';
 const AppLayout = lazy(() => import('./AppLayout.jsx'));
@@ -35,6 +36,8 @@ const PERFIS_CLIENTES = [PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL];
 const PERFIS_FORNECEDORES = [PERFIS.ADMIN, PERFIS.OPERADOR_FINANCEIRO];
 // Perfis com acesso ao catálogo (RF-FE-005; matriz do RF-BE-005).
 const PERFIS_CATALOGO = [PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL];
+// Perfis com acesso às vendas (RF-FE-007; matriz do RF-BE-007).
+const PERFIS_VENDAS = [PERFIS.ADMIN, PERFIS.OPERADOR_COMERCIAL];
 
 // Rotas protegidas dentro do AppLayout (RF-FE-002), carregado sob demanda (RNF-FE-05). RequireAuth garante a sessão,
 // RequireRole o perfil e RequireEmpresa a empresa ativa (apenas UX; o backend autoriza).
@@ -90,6 +93,11 @@ export default function AppRoutes() {
               {import.meta.env.DEV && (
                 <Route path="/dev/item-select" element={<ItemSelectDemoPage />} />
               )}
+            </Route>
+            <Route element={<RequireRole perfis={PERFIS_VENDAS} />}>
+              <Route path="/vendas" element={<VendasPage />} />
+              <Route path="/vendas/nova" element={<VendaPage />} />
+              <Route path="/vendas/:id" element={<VendaPage />} />
             </Route>
           </Route>
           {/* 404 dentro do layout, com menu e rodapé, fora da guarda de empresa (RF-FE-006). */}
