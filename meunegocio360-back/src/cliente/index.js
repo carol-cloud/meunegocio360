@@ -48,5 +48,17 @@ export function criarModuloCliente({
     excluirCliente: makeExcluirClienteUseCase({ ...dependencias, verificadoresDeVinculo }),
   });
 
-  return { router: criarClienteRouter({ controller }) };
+  // Consultas somente leitura para as outras features (RNF-BE-05, RF-BE-007).
+  const consultaClientes = {
+    async buscarAtivo({ empresaId, clienteId, trx }) {
+      const cliente = await clienteRepository.buscarPorId(empresaId, clienteId, { trx });
+      return cliente?.ativo ? { id: cliente.id, nome: cliente.nome } : null;
+    },
+    buscarResumos: ({ empresaId, ids, trx }) =>
+      clienteRepository.buscarResumos(empresaId, ids, { trx }),
+    buscarIdsPorNome: ({ empresaId, q, trx }) =>
+      clienteRepository.buscarIdsPorNome(empresaId, q, { trx }),
+  };
+
+  return { router: criarClienteRouter({ controller }), consultaClientes };
 }

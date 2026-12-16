@@ -56,6 +56,15 @@ export function criarUsuarioRepository(knex) {
 
     buscarPorId: (id, opcoes) => buscarUm({ id: uuidParaBinario(id) }, opcoes),
 
+    // Somente id e nome, para exibir o autor das operações (RF-BE-007, RN-12).
+    async buscarNomes(ids, { trx } = {}) {
+      if (ids.length === 0) return [];
+      const linhas = await tabela(trx)
+        .select(['id', 'nome'])
+        .whereIn('id', ids.map(uuidParaBinario));
+      return linhas.map((linha) => ({ id: binarioParaUuid(linha.id), nome: linha.nome }));
+    },
+
     // RN-04: incremento atômico no banco (sem ler, somar em JS e gravar).
     registrarFalha: (id, agora, trx) =>
       atualizar(id, agora, { tentativas_falhas: knex.raw('tentativas_falhas + 1') }, trx),

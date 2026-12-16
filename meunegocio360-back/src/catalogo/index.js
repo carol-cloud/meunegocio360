@@ -69,5 +69,20 @@ export function criarModuloCatalogo({
     },
   });
 
-  return { router: criarCatalogoRouter({ controller }) };
+  // Consulta somente leitura para as outras features (RNF-BE-05, RF-BE-007).
+  const consultaItens = {
+    async buscarAtivos({ empresaId, ids, trx }) {
+      const itens = await itemCatalogoRepository.buscarAtivosPorIds(empresaId, ids, { trx });
+      return itens.map(({ id, codigo, nome, tipo, unidade, preco }) => ({
+        id,
+        codigo,
+        nome,
+        tipo,
+        unidade,
+        preco,
+      }));
+    },
+  };
+
+  return { router: criarCatalogoRouter({ controller }), consultaItens };
 }

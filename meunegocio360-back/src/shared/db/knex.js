@@ -1,8 +1,13 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import knexFactory from 'knex';
+import pg from 'pg';
 
 const raizDoServico = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+// RF-BE-007: DATE chega como string AAAA-MM-DD. Por padrão, o pg criaria um Date à meia-noite do
+// fuso do processo, o que troca o dia ao serializar em UTC.
+pg.types.setTypeParser(pg.types.builtins.DATE, (valor) => valor);
 
 // Configuração única do Knex, usada pela aplicação e pelo knexfile.js (CLI de migrations/seeds).
 export function configuracaoKnex(config) {

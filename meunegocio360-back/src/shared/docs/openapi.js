@@ -22,7 +22,7 @@ export function criarEspecificacaoOpenApi() {
         title: 'MeuNegocio360 — Núcleo',
         version: '1.0.0',
         description:
-          'API do microsserviço Núcleo. Requisitos implementados: RF-BE-001 a RF-BE-005.',
+          'API do microsserviço Núcleo. Requisitos implementados: RF-BE-001 a RF-BE-005 e RF-BE-007.',
       },
       tags: [
         { name: 'Autenticação' },
@@ -55,6 +55,12 @@ export function criarEspecificacaoOpenApi() {
           description:
             'Categorias do catálogo (RF-BE-005). Acesso: ADMIN e OPERADOR_COMERCIAL; ' +
             'OPERADOR_FINANCEIRO recebe 403 ACCESS_DENIED.',
+        },
+        {
+          name: 'Vendas',
+          description:
+            'Vendas da empresa ativa (RF-BE-007): rascunho, confirmação e cancelamento. Acesso: ' +
+            'ADMIN e OPERADOR_COMERCIAL; OPERADOR_FINANCEIRO recebe 403 ACCESS_DENIED.',
         },
       ],
       servers: [{ url: '/api/v1' }],

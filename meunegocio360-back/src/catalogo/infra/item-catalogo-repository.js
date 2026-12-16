@@ -110,7 +110,7 @@ export function criarItemCatalogoRepository(knex) {
       const linhas = await comCategoria(filtrada)
         .select(COLUNAS)
         .orderBy([
-          { column: COLUNA_DE_ORDENACAO[sort], order: 'asc' },
+          { column: COLUNA_DE_ORDENACAO[sort.campo], order: sort.direcao },
           { column: 'item_catalogo.id', order: 'asc' },
         ])
         .limit(size)
@@ -126,6 +126,16 @@ export function criarItemCatalogoRepository(knex) {
       if (bloquear) consulta = consulta.forUpdate('item_catalogo');
       const linha = await consulta.first();
       return linha ? paraItem(linha) : null;
+    },
+
+    // Uma única consulta para todos os ids, sem N+1 (RF-BE-007, RN-02).
+    async buscarAtivosPorIds(empresaId, ids, { trx } = {}) {
+      if (ids.length === 0) return [];
+      const linhas = await comCategoria(daEmpresa(empresaId, trx))
+        .select(COLUNAS)
+        .where('item_catalogo.ativo', true)
+        .whereIn('item_catalogo.id', ids.map(uuidParaBinario));
+      return linhas.map(paraItem);
     },
 
     async existeCodigo(empresaId, codigo, { trx, exceto } = {}) {

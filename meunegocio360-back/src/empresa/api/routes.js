@@ -167,7 +167,8 @@ export function criarEmpresaRouter({ controller }) {
    *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
    *       - name: sort
    *         in: query
-   *         schema: { type: string, enum: [razaoSocial, atualizadoEm], default: razaoSocial }
+   *         description: 'Aceita direção: `campo,asc` ou `campo,desc` (sem direção, crescente).'
+   *         schema: { type: string, enum: [razaoSocial, 'razaoSocial,asc', 'razaoSocial,desc', atualizadoEm, 'atualizadoEm,asc', 'atualizadoEm,desc'], default: razaoSocial }
    *     responses:
    *       200:
    *         description: Página de empresas inativas (content vazio quando não há nenhuma)

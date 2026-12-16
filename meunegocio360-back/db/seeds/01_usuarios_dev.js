@@ -54,19 +54,32 @@ export async function seed(knex) {
       senha_hash: await bcrypt.hash(senha, 12),
       ativo: true,
       tentativas_falhas: 0,
+      bloqueado_ate: null,
       criado_em: agora,
       atualizado_em: agora,
       versao: 0,
     })),
   );
 
-  // Recria apenas os usuários fictícios (e suas sessões), sem tocar em outros registros.
+  // Cria ou redefine apenas os usuários fictícios (e encerra suas sessões), sem tocar em outros
+  // registros. O id é preservado: vendas e auditoria o referenciam (RF-BE-007).
   const emails = [...usuarios.map((usuario) => usuario.email), ...EMAILS_LEGADOS];
   await knex.transaction(async (trx) => {
     await trx('refresh_token')
       .whereIn('usuario_id', trx('usuario').select('id').whereIn('email', emails))
       .del();
-    await trx('usuario').whereIn('email', emails).del();
-    await trx('usuario').insert(linhas);
+    await trx('usuario').whereIn('email', EMAILS_LEGADOS).del();
+    await trx('usuario')
+      .insert(linhas)
+      .onConflict('email')
+      .merge([
+        'nome',
+        'perfil',
+        'senha_hash',
+        'ativo',
+        'tentativas_falhas',
+        'bloqueado_ate',
+        'atualizado_em',
+      ]);
   });
 }
