@@ -87,7 +87,7 @@ export function criarClienteRepository(knex) {
       const linhas = await filtrada
         .select(COLUNAS)
         .orderBy([
-          { column: COLUNA_DE_ORDENACAO[sort], order: 'asc' },
+          { column: COLUNA_DE_ORDENACAO[sort.campo], order: sort.direcao },
           { column: 'id', order: 'asc' },
         ])
         .limit(size)
@@ -100,6 +100,26 @@ export function criarClienteRepository(knex) {
       if (bloquear) consulta = consulta.forUpdate();
       const linha = await consulta.first();
       return linha ? paraCliente(linha) : null;
+    },
+
+    // Somente id, nome e documento: o que as outras features exibem (RF-BE-007).
+    async buscarResumos(empresaId, ids, { trx } = {}) {
+      if (ids.length === 0) return [];
+      const linhas = await daEmpresa(empresaId, trx)
+        .select(['id', 'nome', 'documento'])
+        .whereIn('id', ids.map(uuidParaBinario));
+      return linhas.map((linha) => ({
+        id: binarioParaUuid(linha.id),
+        nome: linha.nome,
+        documento: linha.documento,
+      }));
+    },
+
+    async buscarIdsPorNome(empresaId, nome, { trx } = {}) {
+      const ids = await daEmpresa(empresaId, trx)
+        .where('nome', 'like', `%${escaparLike(nome)}%`)
+        .pluck('id');
+      return ids.map(binarioParaUuid);
     },
 
     async existeDocumento(empresaId, documento, { trx } = {}) {

@@ -227,7 +227,8 @@ export function criarCatalogoRouter({ controller }) {
    *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
    *       - name: sort
    *         in: query
-   *         schema: { type: string, enum: [nome, preco, criadoEm], default: nome }
+   *         description: 'Aceita direção: `campo,asc` ou `campo,desc` (sem direção, crescente).'
+   *         schema: { type: string, enum: [nome, 'nome,asc', 'nome,desc', preco, 'preco,asc', 'preco,desc', criadoEm, 'criadoEm,asc', 'criadoEm,desc'], default: nome }
    *     responses:
    *       200:
    *         description: Página de itens
@@ -384,7 +385,8 @@ export function criarCatalogoRouter({ controller }) {
    *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
    *       - name: sort
    *         in: query
-   *         schema: { type: string, enum: [nome], default: nome }
+   *         description: 'Aceita direção: `campo,asc` ou `campo,desc` (sem direção, crescente).'
+   *         schema: { type: string, enum: [nome, 'nome,asc', 'nome,desc'], default: nome }
    *     responses:
    *       200:
    *         description: Página de categorias

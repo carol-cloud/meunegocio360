@@ -58,7 +58,7 @@ export function criarCategoriaRepository(knex) {
       const linhas = await filtrada
         .select(COLUNAS)
         .orderBy([
-          { column: COLUNA_DE_ORDENACAO[sort], order: 'asc' },
+          { column: COLUNA_DE_ORDENACAO[sort.campo], order: sort.direcao },
           { column: 'id', order: 'asc' },
         ])
         .limit(size)

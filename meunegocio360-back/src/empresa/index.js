@@ -1,5 +1,5 @@
 // API pública da feature empresa (RNF-BE-05). As demais features usam somente o que este
-// arquivo exporta (o router e obterEmpresaAtivaId), nunca infra/ ou domain/ diretamente.
+// arquivo exporta (o router, obterEmpresaAtiva e obterEmpresaAtivaId), nunca infra/ ou domain/ diretamente.
 import { criarExecutorDeTransacao } from '../shared/db/knex.js';
 import { makeEmpresaController } from './api/controller.js';
 import { criarEmpresaRouter } from './api/routes.js';
@@ -9,7 +9,10 @@ import { makeConsultarEmpresaAtivaUseCase } from './application/consultar-empres
 import { makeEditarEmpresaUseCase } from './application/editar-empresa.js';
 import { erroEmpresaNaoAtiva } from './application/erros.js';
 import { makeListarEmpresasInativasUseCase } from './application/listar-empresas-inativas.js';
-import { makeObterEmpresaAtivaId } from './application/obter-empresa-ativa-id.js';
+import {
+  makeObterEmpresaAtiva,
+  makeObterEmpresaAtivaId,
+} from './application/obter-empresa-ativa-id.js';
 import { criarEmpresaRepository } from './infra/empresa-repository.js';
 
 export { erroEmpresaNaoAtiva };
@@ -29,6 +32,7 @@ export function criarModuloEmpresa({ knex, clock }) {
 
   return {
     router: criarEmpresaRouter({ controller }),
+    obterEmpresaAtiva: makeObterEmpresaAtiva({ empresaRepository }),
     obterEmpresaAtivaId: makeObterEmpresaAtivaId({ empresaRepository }),
   };
 }

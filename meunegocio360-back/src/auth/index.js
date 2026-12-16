@@ -63,6 +63,10 @@ export function criarModuloAuth({ config, knex, clock, logger, verificarOrigin }
   return {
     router: criarAuthRouter({ controller, verificarOrigin }),
     verificarToken: (token) => tokenService.verificarTokenDeAcesso(token),
+    // Consulta somente leitura para as outras features (RNF-BE-05, RF-BE-007).
+    consultaUsuarios: {
+      buscarNomes: ({ ids, trx }) => usuarioRepository.buscarNomes(ids, { trx }),
+    },
     iniciarLimpeza: () => iniciarLimpezaDeRefreshTokens({ refreshTokenRepository, clock, logger }),
   };
 }
